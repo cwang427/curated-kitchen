@@ -579,12 +579,18 @@ isn't transferable yet. These live in `src/data/household.ts` and the
 
 A user can belong to several kitchens (`UserProfile.householdIds`), with one
 **active** at a time (`defaultHouseholdId`). The Settings "Your kitchens"
-switcher (`fetchHouseholds` / `switchHousehold` / `createHousehold` in
+switcher (`useHouseholds` / `switchHousehold` / `createHousehold` in
 `src/data/household.ts`) flips between them and starts new ones; everyone gets a
 personal kitchen on first sign-in. A kitchen with only you reads as "Personal",
 otherwise "Shared" — a derived label, not a stored field. Switching just
 repoints `defaultHouseholdId`, and every screen re-subscribes to the active
-household, so no rules change was needed for it.
+household, so no rules change was needed for it. The kitchen list (Settings, and
+the "which kitchen?" pickers in Copy and Add to grocery list) is **live
+listeners** (`watchHouseholds`, v0.57.1), not one read per kitchen: a read made
+just after an iPhone web app comes back to the front often fails, and a kitchen
+the phone had no saved copy of was silently left out until Settings was
+reopened (a friend saw only their active kitchen). Now every kitchen shows as
+soon as it answers, with "Loading 1 more kitchen…" meanwhile.
 
 Redemption is security-sensitive: a rule can read documents but not client
 variables or query filters, so the joiner **stages the invite code on their own

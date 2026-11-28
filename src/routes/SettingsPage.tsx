@@ -6,7 +6,6 @@ import { useAuth } from '../auth/AuthProvider'
 import {
   createHousehold,
   demoteToFriend,
-  fetchHouseholds,
   fetchProfiles,
   leaveHousehold,
   promoteToMember,
@@ -15,6 +14,7 @@ import {
   setDisplayName,
   setHouseholdName,
   switchHousehold,
+  useHouseholds,
 } from '../data/household'
 import { createInvite, inviteLink, listInvites, revokeInvite } from '../data/invites'
 import {
@@ -37,32 +37,13 @@ function displayNameFor(profile: UserProfile): string {
 /** Switch between the kitchens you belong to, or start a new one. */
 function KitchenSwitcher() {
   const { user, profile, household, refresh } = useAuth()
-  const [kitchens, setKitchens] = useState<Household[]>([])
+  // Live, so a kitchen whose first read failed (no connection yet) appears as
+  // soon as it can, and a rename shows without reopening Settings.
+  const { kitchens: loaded, pending } = useHouseholds(profile?.householdIds ?? [])
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  const ids = profile?.householdIds ?? []
-  const key = [...ids].sort().join(',')
-  const activeName = household?.name ?? ''
-
-  // Refetch when the set of kitchens changes, or the active one is renamed.
-  useEffect(() => {
-    if (!key) {
-      setKitchens([])
-      return
-    }
-    let live = true
-    fetchHouseholds(key.split(','))
-      .then((hs) => {
-        if (live) setKitchens(hs)
-      })
-      .catch(() => {})
-    return () => {
-      live = false
-    }
-  }, [key, activeName])
 
   if (!user || !household) return null
 
@@ -110,7 +91,10 @@ function KitchenSwitcher() {
   }
   const isShared = (k: Household) => k.memberUids.length + k.friendUids.length > 1
 
-  // Active kitchen first, then the rest by name.
+  // The active kitchen is already in hand, so it's listed even before its own
+  // read answers. Active first, then the rest by name.
+  const kitchens = loaded.some((k) => k.id === household.id) ? loaded : [household, ...loaded]
+  const stillLoading = pending - (loaded.some((k) => k.id === household.id) ? 0 : 1)
   const sorted = [...kitchens].sort((a, b) =>
     a.id === household.id ? -1 : b.id === household.id ? 1 : a.name.localeCompare(b.name),
   )
@@ -153,6 +137,11 @@ function KitchenSwitcher() {
             </li>
           )
         })}
+        {stillLoading > 0 && (
+          <li className="rounded-2xl border border-dashed border-line p-3 text-sm text-ink-faint" role="status">
+            {stillLoading === 1 ? 'Loading 1 more kitchen…' : `Loading ${stillLoading} more kitchens…`}
+          </li>
+        )}
       </ul>
 
       {creating ? (

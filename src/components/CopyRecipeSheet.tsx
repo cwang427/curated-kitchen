@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from './nav'
 import { useAuth } from '../auth/AuthProvider'
 import { copyRecipeToHousehold, fetchHouseholdRecipes, recipeLineage } from '../data/recipes'
-import { fetchHouseholds } from '../data/household'
+import { useHouseholds } from '../data/household'
 import { carryCooked, useMyCooked } from '../data/cooked'
 import { describeFirestoreError } from '../lib/errors'
 import type { Household, Recipe } from '../lib/types'
@@ -21,7 +21,6 @@ export default function CopyRecipeSheet({
 }) {
   const { user, profile } = useAuth()
   const cooked = useMyCooked()
-  const [kitchens, setKitchens] = useState<Household[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [copiedTo, setCopiedTo] = useState<string | null>(null)
@@ -29,23 +28,14 @@ export default function CopyRecipeSheet({
   // copy's title, so we can flag them and confirm before making a duplicate.
   const [dupes, setDupes] = useState<Record<string, string>>({})
 
-  const ids = useMemo(() => profile?.householdIds ?? [], [profile])
+  const { kitchens, pending } = useHouseholds(profile?.householdIds ?? [])
   const lineage = recipeLineage(recipe)
-  useEffect(() => {
-    let live = true
-    fetchHouseholds(ids)
-      .then((hs) => {
-        if (live) setKitchens(hs)
-      })
-      .catch(() => {})
-    return () => {
-      live = false
-    }
-  }, [ids])
 
   // Look up which target kitchens already have this lineage.
   useEffect(() => {
-    if (!user) return
+    // Once, when every kitchen is in — not again as each one loads (each look
+    // reads a whole kitchen's recipes).
+    if (!user || pending > 0) return
     let live = true
     const targetKitchens = kitchens.filter(
       (k) => k.memberUids.includes(user.uid) && k.id !== recipe.householdId,
@@ -62,7 +52,7 @@ export default function CopyRecipeSheet({
     return () => {
       live = false
     }
-  }, [kitchens, user, recipe.householdId, lineage])
+  }, [kitchens, pending, user, recipe.householdId, lineage])
 
   if (!user) return null
 
@@ -137,6 +127,10 @@ export default function CopyRecipeSheet({
               Done
             </button>
           </div>
+        ) : targets.length === 0 && pending > 0 ? (
+          <p className="px-4 py-10 text-center text-ink-soft" role="status">
+            Loading your kitchens…
+          </p>
         ) : targets.length === 0 ? (
           <div className="space-y-3 px-4 py-10 text-center">
             <p className="text-ink-soft">No other kitchens to copy into.</p>

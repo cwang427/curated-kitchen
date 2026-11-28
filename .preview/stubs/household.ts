@@ -32,16 +32,19 @@ export async function promoteToMember(): Promise<void> {}
 export async function demoteToFriend(): Promise<void> {}
 export async function leaveHousehold(): Promise<void> {}
 
-export async function fetchHouseholds(): Promise<Household[]> {
+export function useHouseholds(ids: string[]): { kitchens: Household[]; pending: number } {
   // Mirror the ?asfriend view: 'u' is a guest of the shared kitchen, a member
-  // only of their own "Weeknight Solo".
-  const asFriend = new URLSearchParams(window.location.search).has('asfriend')
-  return [
-    asFriend
+  // only of their own "Weeknight Solo". ?kitchensloading leaves the second
+  // kitchen still on its way, to check the "Loading 1 more kitchen…" row.
+  const params = new URLSearchParams(window.location.search)
+  if (ids.length === 0) return { kitchens: [], pending: 0 }
+  const all: Household[] = [
+    params.has('asfriend')
       ? { id: 'hh_preview', name: 'The Shared Kitchen', ownerUid: 'partner_uid', memberUids: ['partner_uid'], friendUids: ['u'], inviteCode: null, createdAt: null }
       : { id: 'hh_preview', name: 'Cassidy’s Kitchen', ownerUid: 'u', memberUids: ['u', 'partner_uid'], friendUids: ['friend_uid'], inviteCode: null, createdAt: null },
     { id: 'hh_personal', name: 'Weeknight Solo', ownerUid: 'u', memberUids: ['u'], friendUids: [], inviteCode: null, createdAt: null },
   ]
+  return params.has('kitchensloading') ? { kitchens: all.slice(0, 1), pending: 1 } : { kitchens: all, pending: 0 }
 }
 export async function createHousehold(): Promise<string> {
   return 'hh_new'

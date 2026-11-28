@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from './nav'
 import { useAuth } from '../auth/AuthProvider'
 import { addToList } from '../data/grocery'
-import { fetchHouseholds } from '../data/household'
+import { useHouseholds } from '../data/household'
 import { additionFromIngredient } from '../lib/grocery'
 import { formatIngredient } from '../lib/quantity'
 import { describeFirestoreError } from '../lib/errors'
-import type { Household, Recipe } from '../lib/types'
+import type { Recipe } from '../lib/types'
 
 /**
  * Pick which of a recipe's ingredients to add to the shared grocery list, at
@@ -36,24 +36,18 @@ export default function AddToListSheet({
   // items go to one of THEIR OWN kitchens instead. When they belong to more than
   // one, they pick.
   const isMemberHere = !!(user && household && household.memberUids.includes(user.uid))
-  const [ownKitchens, setOwnKitchens] = useState<Household[]>([])
+  const { kitchens: myKitchens, pending } = useHouseholds(
+    isMemberHere ? [] : profile?.householdIds ?? [],
+  )
+  const ownKitchens = useMemo(
+    () => (user ? myKitchens.filter((k) => k.memberUids.includes(user.uid)) : []),
+    [myKitchens, user],
+  )
   const [targetId, setTargetId] = useState<string | null>(isMemberHere ? household?.id ?? null : null)
 
   useEffect(() => {
-    if (isMemberHere || !user || !profile) return
-    let live = true
-    fetchHouseholds(profile.householdIds)
-      .then((hs) => {
-        if (!live) return
-        const mine = hs.filter((k) => k.memberUids.includes(user.uid))
-        setOwnKitchens(mine)
-        setTargetId((prev) => prev ?? mine[0]?.id ?? null)
-      })
-      .catch(() => {})
-    return () => {
-      live = false
-    }
-  }, [isMemberHere, user, profile])
+    if (!isMemberHere) setTargetId((prev) => prev ?? ownKitchens[0]?.id ?? null)
+  }, [isMemberHere, ownKitchens])
 
   const targetName = isMemberHere
     ? household?.name ?? ''
@@ -148,7 +142,11 @@ export default function AddToListSheet({
           <>
             {/* Guests choose which of their own kitchens the items land in. */}
             {!isMemberHere &&
-              (ownKitchens.length === 0 ? (
+              (ownKitchens.length === 0 && pending > 0 ? (
+                <p className="px-4 py-2 text-sm text-ink-faint" role="status">
+                  Loading your kitchens…
+                </p>
+              ) : ownKitchens.length === 0 ? (
                 <p className="px-4 py-2 text-sm text-ink-soft">
                   You need a kitchen of your own to keep a grocery list. Make one in Settings → Your
                   kitchens.

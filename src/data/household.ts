@@ -4,12 +4,14 @@ import {
   collection,
   doc,
   getDoc,
+  onSnapshot,
   serverTimestamp,
   setDoc,
   updateDoc,
   type DocumentData,
 } from 'firebase/firestore'
 import type { User } from 'firebase/auth'
+import { useEffect, useState } from 'react'
 import { db } from '../lib/firebase'
 import type { Household, UserProfile } from '../lib/types'
 
@@ -176,21 +178,82 @@ export async function setHouseholdName(householdId: string, name: string): Promi
   await updateDoc(doc(db, 'households', householdId), { name: trimmed })
 }
 
+export interface HouseholdsState {
+  /** The kitchens that have loaded so far, in the order asked for. */
+  kitchens: Household[]
+  /** How many haven't answered yet (the connection isn't back, say). */
+  pending: number
+}
+
 /**
- * Load the households a user belongs to, for the kitchen switcher. Reading a
- * household is allowed for its members and friends (firestore.rules); a doc that
- * can't be read (e.g. you were removed, but your profile still lists it) is
- * skipped rather than failing the whole list.
+ * Watch the households a user belongs to — for the kitchen switcher and the
+ * "which kitchen?" pickers. Live listeners rather than one read each: a read
+ * made in the first seconds after an iPhone web app comes back to the front
+ * often fails (the connection is still down), and a kitchen this phone has no
+ * saved copy of was then silently left out of the list until the screen was
+ * reopened. A listener just answers when the connection returns.
+ *
+ * A household that's gone, or that you can no longer read (you were removed,
+ * but your profile still lists it), is skipped rather than failing the list.
  */
-export async function fetchHouseholds(ids: string[]): Promise<Household[]> {
-  const snaps = await Promise.all(
-    ids.map((id) => getDoc(doc(db, 'households', id)).catch(() => null)),
-  )
-  const out: Household[] = []
-  for (const snap of snaps) {
-    if (snap && snap.exists()) out.push(toHousehold(snap.id, snap.data()))
+export function watchHouseholds(
+  ids: string[],
+  onChange: (state: HouseholdsState) => void,
+): () => void {
+  const unique = [...new Set(ids)]
+  // undefined = no answer yet; null = answered, and there's nothing to show.
+  const seen = new Map<string, Household | null | undefined>()
+  const emit = () => {
+    const kitchens: Household[] = []
+    let pending = 0
+    for (const id of unique) {
+      const value = seen.get(id)
+      if (value) kitchens.push(value)
+      else if (value === undefined) pending++
+    }
+    onChange({ kitchens, pending })
   }
-  return out
+  const settle = (id: string, value: Household | null) => {
+    // Listeners also fire for changes that don't concern us (a copy confirmed
+    // by the server, say); only pass on a real difference.
+    const before = seen.get(id)
+    if (before !== undefined && JSON.stringify(before) === JSON.stringify(value)) return
+    seen.set(id, value)
+    emit()
+  }
+  emit()
+  const stops = unique.map((id) =>
+    onSnapshot(
+      doc(db, 'households', id),
+      // Metadata changes too: for a kitchen that no longer exists, "the server
+      // confirmed it's gone" arrives as one, and it's what ends the waiting.
+      { includeMetadataChanges: true },
+      (snap) => {
+        if (snap.exists()) settle(id, toHousehold(snap.id, snap.data()))
+        // No saved copy on this phone and no word from the server yet: keep waiting.
+        else if (!snap.metadata.fromCache) settle(id, null)
+      },
+      () => settle(id, null),
+    ),
+  )
+  return () => stops.forEach((stop) => stop())
+}
+
+/** The kitchens behind a list of ids, filling in as each one loads. */
+export function useHouseholds(ids: string[]): HouseholdsState {
+  const key = [...new Set(ids)].sort().join(',')
+  const [state, setState] = useState<HouseholdsState>(() => ({
+    kitchens: [],
+    pending: key ? key.split(',').length : 0,
+  }))
+  useEffect(() => {
+    if (!key) {
+      setState({ kitchens: [], pending: 0 })
+      return
+    }
+    return watchHouseholds(key.split(','), setState)
+  }, [key])
+  return state
 }
 
 /**
