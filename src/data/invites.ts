@@ -38,8 +38,8 @@ export class InviteError extends Error {}
 
 /**
  * Mint an invite for a household. Only a member may call this (the rules
- * enforce it). The code is also stored on the household so both members can
- * see and re-share the current one.
+ * enforce it). Members see and re-share it through listInvites; it's never
+ * copied onto the household doc, which guests can read.
  */
 export async function createInvite(
   householdId: string,
@@ -57,25 +57,18 @@ export async function createInvite(
     createdAt: serverTimestamp(),
   })
 
-  // Best-effort convenience field; the invite doc above is the source of truth.
-  await updateDoc(doc(db, 'households', householdId), { inviteCode: code })
-
   return code
 }
 
-export async function revokeInvite(householdId: string, code: string): Promise<void> {
+export async function revokeInvite(code: string): Promise<void> {
   await deleteDoc(doc(db, 'invites', code))
-  const snapshot = await getDoc(doc(db, 'households', householdId))
-  if (snapshot.exists() && snapshot.data().inviteCode === code) {
-    await updateDoc(doc(db, 'households', householdId), { inviteCode: null })
-  }
 }
 
 /**
  * The invites currently outstanding for a household, of a given role. Used so
  * Settings can show the live link again after the app is reopened, rather than
- * only right after minting it. Members can read invites for their household
- * (the rules allow any signed-in user to read an invite by code).
+ * only right after minting it. The rules let only a member list them, and only
+ * for one household at a time — so the householdId filter must stay.
  */
 export async function listInvites(
   householdId: string,

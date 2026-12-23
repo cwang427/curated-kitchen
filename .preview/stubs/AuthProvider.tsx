@@ -24,8 +24,8 @@ export function useAuth() {
     household: signedOut
       ? null
       : asFriend
-        ? { id: 'hh_preview', name: 'The Shared Kitchen', ownerUid: 'partner_uid', memberUids: ['partner_uid'], friendUids: ['u'], inviteCode: null, createdAt: null }
-        : { id: 'hh_preview', name: 'Cassidy’s Kitchen', ownerUid, memberUids: ['u', 'partner_uid'], friendUids: ['friend_uid'], inviteCode: null, createdAt: null },
+        ? { id: 'hh_preview', name: 'The Shared Kitchen', ownerUid: 'partner_uid', memberUids: ['partner_uid'], friendUids: ['u'], createdAt: null }
+        : { id: 'hh_preview', name: 'Cassidy’s Kitchen', ownerUid, memberUids: ['u', 'partner_uid'], friendUids: ['friend_uid'], createdAt: null },
     loading: false,
     submitting,
     error: params.has('error') ? 'That email and password don’t match an account.' : null,

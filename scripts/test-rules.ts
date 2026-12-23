@@ -119,6 +119,21 @@ async function main(): Promise<void> {
     setDoc(doc(C.db, 'invites', 'FORGED_CODE_000'), { householdId: hhA, role: 'member', createdBy: C.uid }),
   )
   await expectAllow('anyone signed in can read an invite by code', () => getDoc(doc(B.db, 'invites', memberCode)))
+  // Knowing the code is what authorizes a join, so nobody outside the kitchen
+  // may list invites or profiles.
+  await expectDeny('a stranger cannot list all invites', () => getDocs(collection(B.db, 'invites')))
+  await expectDeny("a stranger cannot list one kitchen's invites", () =>
+    getDocs(query(collection(B.db, 'invites'), where('householdId', '==', hhA), where('role', '==', 'member'))),
+  )
+  await expectDeny('nobody can list all profiles', () => getDocs(collection(B.db, 'users')))
+  await expectAllow('a stranger can still read one profile by id', () => getDoc(doc(B.db, 'users', A.uid)))
+  // Exactly the query Settings runs to show the live link again.
+  await expectAllow("a member lists their kitchen's invites", async () => {
+    const snap = await getDocs(
+      query(collection(A.db, 'invites'), where('householdId', '==', hhA), where('role', '==', 'member')),
+    )
+    if (snap.size !== 1) throw new Error(`expected 1 invite, got ${snap.size}`)
+  })
 
   console.log('Redeeming a member invite')
   await expectDeny('cannot join without staging the invite', () =>
@@ -161,8 +176,18 @@ async function main(): Promise<void> {
   await expectAllow('friend adds only themselves to friendUids', () =>
     updateDoc(doc(C.db, 'households', hhA), { friendUids: arrayUnion(C.uid) }),
   )
+  // Guests read the household doc, so no invite code may live there.
+  await expectDeny('a member cannot put an invite code on the household (guests read it)', () =>
+    updateDoc(doc(A.db, 'households', hhA), { inviteCode: memberCode }),
+  )
+  await expectAllow('a member can clear a code an older version left there', () =>
+    updateDoc(doc(A.db, 'households', hhA), { inviteCode: null }),
+  )
   await expectAllow('friend can read a friends-visible recipe', () => getDoc(doc(C.db, 'recipes', 'r2')))
   await expectDeny('friend cannot read a household-only recipe', () => getDoc(doc(C.db, 'recipes', 'r1')))
+  await expectDeny("friend cannot list the kitchen's invites (a member code would promote them)", () =>
+    getDocs(query(collection(C.db, 'invites'), where('householdId', '==', hhA), where('role', '==', 'member'))),
+  )
 
   // Listing (the guest-switch bug): a member may list every recipe in their
   // household, but a friend may only list ones filtered to visibility 'friends'

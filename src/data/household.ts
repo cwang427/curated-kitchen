@@ -22,7 +22,6 @@ function toHousehold(id: string, data: DocumentData): Household {
     ownerUid: data.ownerUid,
     memberUids: data.memberUids ?? [],
     friendUids: data.friendUids ?? [],
-    inviteCode: data.inviteCode ?? null,
     createdAt: data.createdAt?.toMillis?.() ?? null,
   }
 }
@@ -95,9 +94,15 @@ export async function ensureUserAndHousehold(
       try {
         const householdSnapshot = await getDoc(doc(db, 'households', householdId))
         if (householdSnapshot.exists()) {
+          const data = householdSnapshot.data()
+          // Versions before 0.57.2 kept the newest invite code here, where
+          // guests can read it; the first member to open the app clears it.
+          if (data.inviteCode && data.memberUids?.includes(user.uid)) {
+            updateDoc(householdSnapshot.ref, { inviteCode: null }).catch(() => {})
+          }
           return {
             profile: { ...existing, ...identity },
-            household: toHousehold(householdSnapshot.id, householdSnapshot.data()),
+            household: toHousehold(householdSnapshot.id, data),
           }
         }
       } catch {

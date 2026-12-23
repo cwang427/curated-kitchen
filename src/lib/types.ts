@@ -341,8 +341,6 @@ export interface Household {
   memberUids: string[]
   /** Read-only on recipes shared with visibility 'friends'. */
   friendUids: string[]
-  /** The most recently minted invite code, shown so members can share it. */
-  inviteCode: string | null
   createdAt: number | null
 }
 

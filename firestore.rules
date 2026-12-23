@@ -104,12 +104,18 @@ service cloud.firestore {
         && request.resource.data.friendUids == resource.data.friendUids;
     }
 
-    // Profiles are readable by any signed-in user so the UI can show who added
-    // a recipe or checked off an item. `pendingInvite` is the only writable-by-
-    // self field that rules depend on; it names a secret code the caller
-    // already holds, so exposing it to a reader gives nothing away.
+    // Guests read the household doc, so no invite code may be put on it (app
+    // versions before 0.57.2 did). One already there can stay or be cleared.
+    function noNewInviteCode() {
+      return request.resource.data.get('inviteCode', null) in [null, resource.data.get('inviteCode', null)];
+    }
+
+    // Any signed-in user may read a profile whose id they know, so the UI can
+    // show who added a recipe or checked off an item. Nobody may list them:
+    // they carry email addresses, and `pendingInvite` can hold a live invite
+    // code while its owner is mid-join.
     match /users/{userId} {
-      allow read: if isSignedIn();
+      allow get: if isSignedIn();
       allow create, update: if isSignedIn() && request.auth.uid == userId;
       allow delete: if false;
     }
@@ -123,7 +129,7 @@ service cloud.firestore {
         && request.resource.data.memberUids == [request.auth.uid];
 
       // Ways to update a household:
-      //  1. A member edits non-membership fields (rename, current invite code).
+      //  1. A member edits non-membership fields (rename).
       //     The two membership arrays are governed by the branches below, so a
       //     member can't quietly remove or add people here.
       //  2. The owner manages membership and roles — remove a member, promote a
@@ -136,7 +142,7 @@ service cloud.firestore {
       //  5. A newcomer redeems a friend invite, adding only themselves.
       //  6. Anyone but the owner removes only themselves — leaving the kitchen.
       allow update: if
-        (isMember(householdId) && ownerUnchanged() && membershipUnchanged())
+        (isMember(householdId) && ownerUnchanged() && membershipUnchanged() && noNewInviteCode())
 
         || (isOwner(householdId)
           && ownerUnchanged()
@@ -166,10 +172,12 @@ service cloud.firestore {
     }
 
     // Invite codes. The document id IS the code, so it must be long and random.
-    // Any signed-in user may read one (knowing the code is the authorization);
-    // only a member may mint or revoke invites for their own household.
+    // Knowing the code is the authorization, so any signed-in user may get one
+    // by its code, but only a member may list invites, and only their own
+    // household's. Only a member may mint or revoke them.
     match /invites/{code} {
-      allow read: if isSignedIn();
+      allow get: if isSignedIn();
+      allow list: if isMember(resource.data.householdId);
       allow create: if isMember(request.resource.data.householdId)
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.role in ['member', 'friend'];

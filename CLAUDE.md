@@ -592,6 +592,14 @@ the phone had no saved copy of was silently left out until Settings was
 reopened (a friend saw only their active kitchen). Now every kitchen shows as
 soon as it answers, with "Loading 1 more kitchen…" meanwhile.
 
+**Invite codes and profiles can be fetched but not listed** (v0.57.2): you must
+already know the code or the id, and only a member may list invites, for their
+own kitchen. In a rule, `allow read` means `get` **and** `list` — write the two
+separately. Guests can read the household doc, so nothing secret goes on it: no
+invite code (the rules refuse one; an older version's copy is cleared when a
+member next opens the app). An invite link works until it's revoked, for as many
+people as open it.
+
 Redemption is security-sensitive: a rule can read documents but not client
 variables or query filters, so the joiner **stages the invite code on their own
 user doc** first; the household rule then `get()`s that doc, looks up the
@@ -639,7 +647,7 @@ bump (0.x.0) per shipped feature, patch (0.x.y) for fixes.
   `worker/src/notify.ts`: Web Push encryption against RFC 8291's worked
   example, VAPID, and the Notifier (devices, timers ringing on its alarm,
   the clock correction, what it refuses).
-- `npm run test:rules` — after any `firestore.rules` change. Runs ~70
+- `npm run test:rules` — after any `firestore.rules` change. Runs ~100
   allow/deny assertions against the Firestore emulator (needs Java; first run
   downloads the CLI + emulator), including the `photos` collection (members
   write, members + guests read), the "made it" + score records on profiles

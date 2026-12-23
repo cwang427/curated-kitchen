@@ -40,9 +40,9 @@ export function useHouseholds(ids: string[]): { kitchens: Household[]; pending: 
   if (ids.length === 0) return { kitchens: [], pending: 0 }
   const all: Household[] = [
     params.has('asfriend')
-      ? { id: 'hh_preview', name: 'The Shared Kitchen', ownerUid: 'partner_uid', memberUids: ['partner_uid'], friendUids: ['u'], inviteCode: null, createdAt: null }
-      : { id: 'hh_preview', name: 'Cassidy’s Kitchen', ownerUid: 'u', memberUids: ['u', 'partner_uid'], friendUids: ['friend_uid'], inviteCode: null, createdAt: null },
-    { id: 'hh_personal', name: 'Weeknight Solo', ownerUid: 'u', memberUids: ['u'], friendUids: [], inviteCode: null, createdAt: null },
+      ? { id: 'hh_preview', name: 'The Shared Kitchen', ownerUid: 'partner_uid', memberUids: ['partner_uid'], friendUids: ['u'], createdAt: null }
+      : { id: 'hh_preview', name: 'Cassidy’s Kitchen', ownerUid: 'u', memberUids: ['u', 'partner_uid'], friendUids: ['friend_uid'], createdAt: null },
+    { id: 'hh_personal', name: 'Weeknight Solo', ownerUid: 'u', memberUids: ['u'], friendUids: [], createdAt: null },
   ]
   return params.has('kitchensloading') ? { kitchens: all.slice(0, 1), pending: 1 } : { kitchens: all, pending: 0 }
 }

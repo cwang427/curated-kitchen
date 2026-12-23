@@ -396,13 +396,19 @@ function InvitePanel({ role }: { role: HouseholdRole }) {
 
   if (!user || !household || !isMember) return null
 
+  // Every link of this role, not just the one on screen: an older one still
+  // out there would let someone in after "Revoke".
+  const revokeAll = async () => {
+    const existing = await listInvites(household.id, role)
+    await Promise.all(existing.map((invite) => revokeInvite(invite.code)))
+  }
+
   const generate = async () => {
     setBusy(true)
     setError(null)
     try {
       // Retire any earlier links of this role so live invites don't pile up.
-      const existing = await listInvites(household.id, role)
-      await Promise.all(existing.map((invite) => revokeInvite(household.id, invite.code)))
+      await revokeAll()
 
       const next = await createInvite(household.id, household.name, user.uid, role)
       setCode(next)
@@ -415,11 +421,10 @@ function InvitePanel({ role }: { role: HouseholdRole }) {
   }
 
   const revoke = async () => {
-    if (!code) return
     setBusy(true)
     setError(null)
     try {
-      await revokeInvite(household.id, code)
+      await revokeAll()
       setCode(null)
       await refresh()
     } catch (cause) {
