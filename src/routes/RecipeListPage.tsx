@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link } from '../components/nav'
 import AppHeader from '../components/AppHeader'
+import FilterSheet from '../components/FilterSheet'
+import { BowlIcon, CloseIcon, FilterIcon, NextIcon } from '../components/Icons'
 import PullToRefresh from '../components/PullToRefresh'
 import SearchInput from '../components/SearchInput'
 import { useAuth } from '../auth/AuthProvider'
@@ -15,7 +17,7 @@ import { useKitchenCooked, useMyCooked } from '../data/cooked'
 import { RATING_MAX, TOP_RATED_MIN, formatScore, isTopRated, kitchenScore, recipeScore, type CookedEntry } from '../lib/ratings'
 import { useScorePreference } from '../data/ratingPrefs'
 import type { Recipe } from '../lib/types'
-import { normalizeTags } from '../lib/tags'
+import { NO_FILTERS, filterLabels, type KitchenFilters } from '../lib/kitchenFilters'
 import { kitchenSections } from '../lib/sections'
 
 /** The "cooking now" banner at the top of the list — shared session or solo. */
@@ -34,12 +36,12 @@ function CookBanner({
   return (
     <Link
       to={to}
-      className="mb-3 flex items-center gap-3 rounded-2xl border border-accent bg-accent-soft px-4 py-3 text-accent transition active:scale-[0.99]"
+      className="mb-3 flex items-center gap-3 rounded-xl bg-accent-soft py-2 pl-4 pr-2 transition active:scale-[0.99]"
     >
-      <span className="text-xl" aria-hidden="true">🍳</span>
+      <BowlIcon className="size-7 text-accent" />
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold">{label}</span>
-        <span className="block truncate text-sm">{detail}</span>
+        <span className="block font-semibold">{label}</span>
+        <span className="block truncate text-sm text-ink-soft">{detail}</span>
       </span>
       {onDismiss ? (
         <button
@@ -50,16 +52,12 @@ function CookBanner({
             e.stopPropagation()
             onDismiss()
           }}
-          className="grid size-9 shrink-0 place-items-center rounded-full text-accent transition active:bg-accent/10"
+          className="grid size-11 shrink-0 place-items-center rounded-full transition active:bg-line"
         >
-          <svg viewBox="0 0 24 24" className="size-5" fill="none" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
+          <CloseIcon />
         </button>
       ) : (
-        <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" aria-hidden="true">
-          <path d="M9 5l7 7-7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <NextIcon className="mr-2 size-6" />
       )}
     </Link>
   )
@@ -67,33 +65,10 @@ function CookBanner({
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** Max-total-time filter buckets. */
-const TIME_BUCKETS: Array<{ label: string; max: number | null }> = [
-  { label: 'Any time', max: null },
-  { label: '≤20 min', max: 20 },
-  { label: '≤30 min', max: 30 },
-  { label: '≤45 min', max: 45 },
-  { label: '≤1 hr', max: 60 },
-]
-
-/** A picture for a recipe without a cover photo, from what kind of dish it
- * is (the most specific tag wins), so the grid stays even. */
-const TILE_ICONS: Record<string, string> = {
-  soup: '🥣', stew: '🍲', salad: '🥗', pasta: '🍝', noodles: '🍜', rice: '🍚',
-  curry: '🍛', 'stir-fry': '🥘', sandwich: '🥪', pizza: '🍕', tacos: '🌮',
-  dumplings: '🥟', casserole: '🥘', bread: '🍞', cake: '🍰', cookies: '🍪',
-  pie: '🥧', breakfast: '🍳', appetizers: '🫒', sides: '🥦', desserts: '🍮',
-  snacks: '🥨', drinks: '🍹', sauces: '🫙',
-}
-function tileIcon(tags: string[]): string {
-  for (const tag of tags) if (TILE_ICONS[tag]) return TILE_ICONS[tag]
-  return '🍽️'
-}
-
 /**
  * One recipe in the kitchen's two-column grid: its photo, its name and how
  * long it takes — what you pick tonight's dinner by. Everything else (source,
- * servings, tags) is on the recipe page, and the chips above filter by tag.
+ * servings, tags) is on the recipe page, and Filter narrows the list by tag.
  */
 function RecipeTile({
   recipe,
@@ -117,88 +92,68 @@ function RecipeTile({
   // One score, "★ 8/10" — just as much what you pick tonight's dinner by,
   // and the same one Top rated goes by (recipeScore): yours or the kitchen's
   // average, per Settings › Ratings when it has both. The star's colour says
-  // whose: amber for yours, grey for the kitchen's.
+  // whose: amber for yours, grey for the kitchen's. Your own score already
+  // says you've made it, so the ✓ only shows without one. The key at the
+  // end of the list says what each mark means.
+  const heart = 'absolute right-0 top-0 grid size-12 place-items-center text-accent'
+  const disc = 'grid size-9 place-items-center rounded-full bg-card'
 
   return (
-    <Link
-      to={`/r/${recipe.slug}`}
-      className="relative flex flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-sm transition active:scale-[0.98]"
-    >
-      {/* The card image stored inline on the recipe, so the list never
-          fetches a photo doc per tile and nothing pops in while scrolling. */}
-      {recipe.cover ? (
-        <img
-          src={recipe.cover.thumb}
-          alt=""
-          decoding="async"
-          className="aspect-[4/3] w-full border-b border-line bg-accent-soft object-cover"
-        />
-      ) : (
-        <span aria-hidden className="grid aspect-[4/3] w-full place-items-center border-b border-line bg-accent-soft text-4xl">
-          {tileIcon(normalizeTags(recipe.tags))}
-        </span>
-      )}
-      <div className="flex-1 px-3 pb-3 pt-2">
-        <h3 className="line-clamp-2 font-serif text-base leading-snug tracking-tight">{recipe.title}</h3>
-        {(time || score) && (
-          <p className="mt-1 flex items-center gap-2 text-xs text-ink-faint">
-            {time}
+    // The tile takes the row's own three lines (photo, name, time), so times line
+    // up across a row and a row of short names leaves no gap.
+    <div className="relative row-span-3 grid grid-rows-subgrid gap-y-0">
+      <Link to={`/r/${recipe.slug}`} className="row-span-3 grid grid-rows-subgrid gap-y-0 transition active:opacity-70">
+        {/* The card image stored inline on the recipe, so the list never
+            fetches a photo doc per tile and nothing pops in while scrolling. */}
+        {recipe.cover ? (
+          <img src={recipe.cover.thumb} alt="" decoding="async" className="aspect-[3/2] w-full rounded-xl bg-accent-soft object-cover" />
+        ) : (
+          <span className="grid aspect-[3/2] w-full place-items-center rounded-xl bg-accent-soft text-accent">
+            <BowlIcon className="size-14" />
+          </span>
+        )}
+        <h3 className="mt-2 line-clamp-2 self-start text-pretty font-serif text-lg font-semibold leading-6">{recipe.title}</h3>
+        <p className="mb-5 mt-1 flex min-h-5.5 items-center justify-between gap-2 text-sm text-ink-soft">
+          <span>{time}</span>
+          <span className="flex shrink-0 items-center gap-1 tabular-nums">
+            {cooked && !score?.yours && (
+              <>
+                <CheckIcon className="size-4 text-check" />
+                {score ? <span className="sr-only">You’ve made this.</span> : 'Made'}
+              </>
+            )}
             {score && (
-              // At the right edge, so the scores line up down the grid.
-              <span className="ml-auto flex shrink-0 items-center gap-0.5 font-medium tabular-nums text-ink-soft">
-                <StarIcon className={`size-3.5 ${score.yours ? 'text-accent' : 'text-ink-faint'}`} />
+              <>
+                <StarIcon className={`size-4 ${score.yours ? 'text-accent' : 'text-ink-faint'}`} />
                 <span className="sr-only">{score.yours ? 'Your score:' : 'Kitchen average:'}</span>
                 {formatScore(score.score)}/{RATING_MAX}
-              </span>
+              </>
             )}
-          </p>
-        )}
-      </div>
-      {/* "You've made this" on the photo's other corner from the heart, on
-          the same kind of disc so it reads against any picture. */}
-      {cooked && (
-        <span
-          role="img"
-          aria-label="You’ve made this"
-          className="absolute left-2.5 top-2.5 grid size-8 place-items-center rounded-full bg-card text-check shadow-sm"
-        >
-          <CheckIcon className="size-5" />
-        </span>
-      )}
+          </span>
+        </p>
+      </Link>
       {/* The heart sits on the photo's corner, on its own disc so it reads
-          against any picture. */}
+          against any picture. Beside the link, not inside it. */}
       {canFavorite ? (
         <button
           type="button"
           aria-pressed={recipe.favorite}
-          aria-label={recipe.favorite ? `Unfavorite ${recipe.title}` : `Favorite ${recipe.title}`}
-          onClick={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-            onToggleFavorite()
-          }}
-          className={`absolute right-1.5 top-1.5 grid size-10 place-items-center rounded-full bg-card shadow-sm transition active:scale-90 ${
-            recipe.favorite ? 'text-accent' : 'text-ink-faint'
-          }`}
+          aria-label={recipe.favorite ? `Remove ${recipe.title} from favorites` : `Add ${recipe.title} to favorites`}
+          onClick={onToggleFavorite}
+          className={`${heart} transition active:scale-90`}
         >
-          <HeartIcon filled={recipe.favorite} className="size-5" />
+          <span className={disc}>
+            <HeartIcon filled={recipe.favorite} className="size-5" />
+          </span>
         </button>
       ) : recipe.favorite ? (
-        <span aria-label="Favorite" className="absolute right-1.5 top-1.5 grid size-10 place-items-center rounded-full bg-card text-accent shadow-sm">
-          <HeartIcon filled className="size-5" />
+        <span role="img" aria-label="Favorite" className={heart}>
+          <span className={disc}>
+            <HeartIcon filled className="size-5" />
+          </span>
         </span>
       ) : null}
-    </Link>
-  )
-}
-
-/** A heading between the kitchen's sections, with how many are in it. */
-function SectionHeading({ id, label, count }: { id: string; label: string; count: number }) {
-  return (
-    <h2 id={id} className="mb-2 mt-5 flex items-baseline gap-2 text-sm font-semibold uppercase tracking-wide text-ink-faint">
-      {label}
-      <span className="font-normal normal-case tracking-normal">{count}</span>
-    </h2>
+    </div>
   )
 }
 
@@ -217,10 +172,12 @@ export default function RecipeListPage() {
   const cooked = useMyCooked()
   const kitchenCooked = useKitchenCooked()
   const [term, setTerm] = useState('')
-  const [activeTags, setActiveTags] = useState<string[]>([])
-  const [maxTime, setMaxTime] = useState<number | null>(null)
-  // "★ Top rated": only recipes whose score is 7/10 or better.
-  const [topRated, setTopRated] = useState(false)
+  const [filters, setFilters] = useState<KitchenFilters>(NO_FILTERS)
+  const { topRated, maxTime, tags: activeTags } = filters
+  const [filtering, setFiltering] = useState(false)
+  // Which filters are on, in words: said under the search box, so a short list
+  // is never a mystery with the sheet closed.
+  const on = filterLabels(filters)
   const prefer = useScorePreference()
   // Each recipe's score, once — the cards and the filter must agree.
   const scores = useMemo(() => {
@@ -251,17 +208,20 @@ export default function RecipeListPage() {
   // Favorites, then by course (appetizers, mains, sides…), then the rest.
   const sections = useMemo(() => kitchenSections(results, activeTags), [results, activeTags])
 
-  const toggleTag = (tag: string) =>
-    setActiveTags((current) =>
-      current.includes(tag) ? current.filter((t) => t !== tag) : [...current, tag],
-    )
-
   // Re-subscribe, and hold the spinner briefly so the pull registers as a
   // deliberate action rather than a flash.
   const refresh = useCallback(async () => {
     setNonce((n) => n + 1)
     await sleep(700)
   }, [])
+
+  // The key to the marks, naming only those now on the tiles.
+  const shown = results.map((r) => ({ made: !!cooked[r.slug], score: scores.get(r.slug) ?? null }))
+  const marks = [
+    { on: shown.some((r) => r.score?.yours), icon: <StarIcon className="size-4 text-accent" />, meaning: 'Your score' },
+    { on: shown.some((r) => r.score && !r.score.yours), icon: <StarIcon className="size-4 text-ink-faint" />, meaning: 'Kitchen average' },
+    { on: shown.some((r) => r.made && r.score && !r.score.yours), icon: <CheckIcon className="size-4 text-check" />, meaning: 'You made it, no score yet' },
+  ].filter((mark) => mark.on)
 
   return (
     // overflow-clip, not -hidden: it still hides the pull-to-refresh spinner's
@@ -271,7 +231,7 @@ export default function RecipeListPage() {
       <AppHeader add cart />
 
       <PullToRefresh onRefresh={refresh}>
-      <main className="pad-safe-bottom mx-auto max-w-3xl px-4 py-4">
+      <main className="pad-safe-bottom mx-auto max-w-3xl px-4 pb-4 pt-1">
         {/* A live shared session takes priority; otherwise the solo cook board —
             several dishes open the timeline, one resumes that dish directly. */}
         {session ? (
@@ -304,70 +264,32 @@ export default function RecipeListPage() {
             onDismiss={() => removeDish(board.dishes[0].slug)}
           />
         ) : null}
-        <SearchInput
-          value={term}
-          onChange={setTerm}
-          placeholder="Search recipes, ingredients, sources…"
-          label="Search recipes"
-        />
-
-        <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
-          {/* How good, first; then how long. */}
+        <div className="flex gap-2">
+          <SearchInput value={term} onChange={setTerm} placeholder="Search recipes" label="Search recipes, ingredients, and sources" />
           <button
             type="button"
-            onClick={() => setTopRated((on) => !on)}
-            aria-pressed={topRated}
-            className={`flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-sm transition ${
-              topRated
-                ? 'border-accent bg-accent text-white dark:text-stone-900'
-                : 'border-line bg-card text-ink-soft'
+            onClick={() => setFiltering(true)}
+            aria-haspopup="dialog"
+            className={`flex h-12 shrink-0 items-center gap-2 rounded-xl border px-3.5 font-semibold transition active:scale-[0.98] ${
+              on.length ? 'border-accent bg-accent text-white dark:text-stone-900' : 'border-edge bg-card'
             }`}
           >
-            <StarIcon className="size-4" />
-            Top rated
+            <FilterIcon className="size-5.5" />
+            Filter
           </button>
-          <span aria-hidden className="my-1.5 w-px shrink-0 bg-line" />
-          {TIME_BUCKETS.map((bucket) => {
-            const active = maxTime === bucket.max
-            return (
-              <button
-                key={bucket.label}
-                type="button"
-                onClick={() => setMaxTime(bucket.max)}
-                aria-pressed={active}
-                className={`shrink-0 rounded-full border px-3 py-1.5 text-sm transition ${
-                  active
-                    ? 'border-accent bg-accent text-white dark:text-stone-900'
-                    : 'border-line bg-card text-ink-soft'
-                }`}
-              >
-                {bucket.label}
-              </button>
-            )
-          })}
         </div>
 
-        {tags.length > 0 && (
-          <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1">
-            {tags.map((tag) => {
-              const active = activeTags.includes(tag)
-              return (
-                <button
-                  key={tag}
-                  type="button"
-                  onClick={() => toggleTag(tag)}
-                  aria-pressed={active}
-                  className={`shrink-0 rounded-full border px-3 py-1.5 text-sm transition ${
-                    active
-                      ? 'border-accent bg-accent text-white dark:text-stone-900'
-                      : 'border-line bg-card text-ink-soft'
-                  }`}
-                >
-                  {tag}
-                </button>
-              )
-            })}
+        {on.length > 0 && (
+          <div className="mt-1 flex items-center justify-between gap-3">
+            <p className="text-sm text-ink-soft">Showing: {on.join(', ')}</p>
+            <button type="button" onClick={() => setFilters(NO_FILTERS)} className="min-h-11 shrink-0 font-semibold text-accent underline underline-offset-2">
+              Clear
+            </button>
           </div>
+        )}
+
+        {filtering && (
+          <FilterSheet filters={filters} onChange={setFilters} tags={tags} count={results.length} onClose={() => setFiltering(false)} />
         )}
 
         {error && (
@@ -380,12 +302,12 @@ export default function RecipeListPage() {
 
         {!loading && recipes.length === 0 && !error && (
           <div className="mt-16 space-y-2 text-center">
-            <p className="font-serif text-xl">
+            <p className="font-serif text-xl font-semibold">
               {isMember ? 'No recipes yet' : 'Nothing shared with guests yet'}
             </p>
             <p className="mx-auto max-w-sm text-balance text-sm text-ink-soft">
               {isMember
-                ? 'Tap the ＋ in the top bar to add your first recipe.'
+                ? 'Tap + at the top to add your first recipe.'
                 : 'Ask a member of this kitchen to share a recipe with guests.'}
             </p>
           </div>
@@ -394,9 +316,9 @@ export default function RecipeListPage() {
         {!loading && recipes.length > 0 && results.length === 0 && (
           topRated ? (
             <div className="mt-16 space-y-2 text-center">
-              <p className="font-serif text-xl">Nothing rated {TOP_RATED_MIN}/{RATING_MAX} or higher{maxTime !== null || term || activeTags.length ? ' here' : ' yet'}</p>
+              <p className="font-serif text-xl font-semibold">Nothing rated {TOP_RATED_MIN}/{RATING_MAX} or higher{on.length > 1 || term ? ' here' : ' yet'}</p>
               <p className="mx-auto max-w-sm text-balance text-sm text-ink-soft">
-                After you make a recipe, tap “Made it? Rate it” on its page — scores of {TOP_RATED_MIN} and up show here.
+                After you make a recipe, tap Rate it on its page. Scores of {TOP_RATED_MIN} and up show here.
               </p>
             </div>
           ) : (
@@ -407,9 +329,13 @@ export default function RecipeListPage() {
         {/* Headings give a long kitchen landmarks: favorites, then each
             course. A kitchen with neither is just the one grid. */}
         {sections.map(({ key, label, recipes: list }) => (
-            <section key={key} aria-labelledby={label ? `${key}-heading` : undefined} className={label ? '' : 'mt-4'}>
-              {label && <SectionHeading id={`${key}-heading`} label={label} count={list.length} />}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <section key={key} aria-labelledby={label ? `${key}-heading` : undefined} className="mt-5">
+              {label && (
+                <h2 id={`${key}-heading`} className="mb-3 font-serif text-[1.375rem] font-semibold leading-7">
+                  {label}
+                </h2>
+              )}
+              <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-3">
                 {list.map((recipe) => (
                   <RecipeTile
                     key={recipe.id}
@@ -423,6 +349,13 @@ export default function RecipeListPage() {
               </div>
             </section>
         ))}
+        {marks.length > 0 && (
+          <ul aria-label="What the marks mean" className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-1 border-t border-line pt-4 text-sm text-ink-soft">
+            {marks.map(({ icon, meaning }) => (
+              <li key={meaning} className="flex items-center gap-1.5">{icon} {meaning}</li>
+            ))}
+          </ul>
+        )}
       </main>
       </PullToRefresh>
     </div>

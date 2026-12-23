@@ -1,4 +1,4 @@
-import { TAG_GROUPS, droppedTags, normalizeTags } from '../lib/tags'
+import { TAG_GROUPS, droppedTags, normalizeTags, tagLabel } from '../lib/tags'
 
 interface Props {
   /** The draft's tags, comma-separated (how the draft holds them). */
@@ -33,10 +33,10 @@ export default function TagPicker({ value, onChange }: Props) {
 
   return (
     <fieldset className="space-y-3">
-      <legend className="mb-1 block text-sm text-ink-soft">Tags</legend>
+      <legend className="sr-only">Tags</legend>
       {TAG_GROUPS.map((group) => (
         <div key={group.key}>
-          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-faint">{group.label}</p>
+          <p className="mb-2 font-semibold">{group.label}</p>
           <div className="flex flex-wrap gap-2">
             {group.tags.map((tag) => {
               const on = selected.has(tag)
@@ -46,13 +46,13 @@ export default function TagPicker({ value, onChange }: Props) {
                   type="button"
                   onClick={() => toggle(tag)}
                   aria-pressed={on}
-                  className={`min-h-10 rounded-full border px-3.5 text-sm transition ${
+                  className={`min-h-11 rounded-xl border px-3.5 transition ${
                     on
-                      ? 'border-accent bg-accent text-white dark:text-stone-900'
-                      : 'border-line bg-card text-ink-soft'
+                      ? 'border-accent bg-accent font-semibold text-white dark:text-stone-900'
+                      : 'border-edge bg-card'
                   }`}
                 >
-                  {tag}
+                  {tagLabel(tag)}
                 </button>
               )
             })}
@@ -60,7 +60,7 @@ export default function TagPicker({ value, onChange }: Props) {
         </div>
       ))}
       {legacy.length > 0 && (
-        <p className="text-sm text-ink-faint">
+        <p className="text-sm text-ink-soft">
           Older tags not on the list, removed when you save: {legacy.join(', ')}
         </p>
       )}

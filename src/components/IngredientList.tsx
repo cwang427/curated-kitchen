@@ -9,7 +9,7 @@ interface Props {
 
 // Bulleted like the Equipment list, with the bullet hanging outside so a
 // long line wraps under its text, not under the dot. No checkboxes: gathering
-// has cook mode's per-step checklist, and shopping the "Add to grocery list"
+// has cook mode's per-step checklist, and shopping the "Add to groceries"
 // picker.
 const LIST = 'list-disc space-y-2 pl-6 marker:text-ink-faint'
 
@@ -20,10 +20,10 @@ function IngredientRow({ ingredient, scale }: { ingredient: Ingredient; scale: n
     <li className="pl-1">
       <span>
         {formatted.quantity && (
-          <span className="font-medium tabular-nums">
+          <strong className="font-semibold tabular-nums">
             {formatted.quantity}
             {formatted.unit ? ` ${formatted.unit}` : ''}{' '}
-          </span>
+          </strong>
         )}
         <span>{formatted.item}</span>
         {formatted.prep && <span className="text-ink-soft">, {formatted.prep}</span>}
@@ -31,7 +31,7 @@ function IngredientRow({ ingredient, scale }: { ingredient: Ingredient; scale: n
           <span className="text-ink-faint"> ({formatted.note})</span>
         )}
         {formatted.optional && (
-          <span className="text-ink-faint italic"> — optional</span>
+          <span className="text-ink-faint"> (optional)</span>
         )}
       </span>
     </li>
@@ -57,7 +57,7 @@ export default function IngredientList({ ingredients, groups, scale }: Props) {
 
       {sections.map(({ group, items }) => (
         <div key={group}>
-          <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-faint">
+          <h3 className="mb-2 font-semibold">
             {group}
           </h3>
           <ul className={LIST}>

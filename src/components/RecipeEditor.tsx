@@ -18,16 +18,17 @@ import {
   type RecipeDraft,
 } from '../lib/recipeDraft'
 import { GROCERY_CATEGORIES, type RecipeSeed, type Visibility } from '../lib/types'
+import { ArrowIcon, CloseIcon } from './Icons'
 import TagPicker from './TagPicker'
 
 const input =
-  'min-h-11 w-full rounded-xl border border-line bg-card px-3 text-base outline-none focus:border-accent'
-const small = 'min-h-11 rounded-xl border border-line bg-card px-2 text-base outline-none focus:border-accent'
+  'min-h-11 w-full rounded-xl border border-edge bg-card px-3 text-base outline-none focus:border-accent'
+const small = 'min-h-11 w-full min-w-0 rounded-xl border border-edge bg-card px-2 text-base outline-none focus:border-accent'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-3">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-faint">{title}</h2>
+      <h2 className="font-serif text-[1.375rem] font-semibold leading-7">{title}</h2>
       {children}
     </section>
   )
@@ -53,21 +54,19 @@ function move<T>(arr: T[], i: number, dir: -1 | 1): T[] {
 function RowControls({
   onUp, onDown, onRemove, canRemove,
 }: { onUp: () => void; onDown: () => void; onRemove: () => void; canRemove: boolean }) {
-  const btn = 'grid size-9 place-items-center rounded-full border border-line text-ink-soft transition active:bg-line'
+  const btn = 'grid size-11 place-items-center rounded-full transition active:bg-line'
   return (
-    <div className="flex items-center gap-2">
-      <button type="button" onClick={onUp} aria-label="Move up" className={btn}>↑</button>
-      <button type="button" onClick={onDown} aria-label="Move down" className={btn}>↓</button>
+    <div className="flex shrink-0 items-center">
+      <button type="button" onClick={onUp} aria-label="Move up" className={btn}><ArrowIcon className="size-5" /></button>
+      <button type="button" onClick={onDown} aria-label="Move down" className={btn}><ArrowIcon className="size-5 rotate-180" /></button>
       <button
         type="button"
         onClick={onRemove}
         disabled={!canRemove}
         aria-label="Remove"
-        className="grid size-9 place-items-center rounded-full border border-red-300 text-red-600 transition active:bg-line disabled:opacity-30 dark:border-red-900 dark:text-red-400"
+        className={`${btn} text-red-600 disabled:opacity-30 dark:text-red-400`}
       >
-        <svg viewBox="0 0 24 24" className="size-4" fill="none" aria-hidden="true">
-          <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
+        <CloseIcon className="size-5" />
       </button>
     </div>
   )
@@ -269,7 +268,7 @@ export default function RecipeEditor({
         <div>
           <span className="mb-1 block text-sm text-ink-soft">Cover photo (optional)</span>
           {draft.cover ? (
-            <div className="relative overflow-hidden rounded-2xl border border-line">
+            <div className="relative overflow-hidden rounded-xl border border-line">
               <img
                 src={photoSrc(draft.cover.photo, photoUrls) ?? draft.cover.thumb}
                 alt=""
@@ -285,11 +284,11 @@ export default function RecipeEditor({
                     if (src) setCropping({ src, target: 'cover' })
                   }}
                   aria-label="Crop cover photo"
-                  className="rounded-full bg-black/60 px-3 py-1.5 text-sm font-medium text-white"
+                  className="min-h-11 rounded-xl bg-black/70 px-4 font-semibold text-white"
                 >
                   Crop
                 </button>
-                <label className="cursor-pointer rounded-full bg-black/60 px-3 py-1.5 text-sm font-medium text-white">
+                <label className="grid min-h-11 cursor-pointer place-items-center rounded-xl bg-black/70 px-4 font-semibold text-white">
                   <input type="file" accept="image/*" onChange={setCoverPhoto} disabled={coverBusy} className="hidden" />
                   {coverBusy ? 'Adding…' : 'Replace'}
                 </label>
@@ -299,7 +298,7 @@ export default function RecipeEditor({
                   type="button"
                   onClick={() => set({ cover: null })}
                   aria-label="Remove cover photo"
-                  className="rounded-full bg-black/60 px-3 py-1.5 text-sm font-medium text-white"
+                  className="min-h-11 rounded-xl bg-black/70 px-4 font-semibold text-white"
                 >
                   Remove
                 </button>
@@ -307,12 +306,12 @@ export default function RecipeEditor({
             </div>
           ) : (
             <label
-              className={`grid aspect-[3/1] cursor-pointer place-items-center rounded-2xl border border-dashed border-line text-sm text-ink-soft ${
+              className={`grid aspect-[3/1] cursor-pointer place-items-center rounded-xl border border-dashed border-edge bg-card ${
                 coverBusy ? 'opacity-50' : ''
               }`}
             >
               <input type="file" accept="image/*" onChange={setCoverPhoto} disabled={coverBusy} className="hidden" />
-              {coverBusy ? 'Adding…' : '＋ Add a cover photo'}
+              {coverBusy ? 'Adding…' : 'Add a cover photo'}
             </label>
           )}
           {coverError && (
@@ -360,7 +359,7 @@ export default function RecipeEditor({
 
       <Section title="Ingredients">
         {draft.ingredients.map((ing, i) => (
-          <div key={ing.id} className="space-y-2 rounded-2xl border border-line bg-card p-3">
+          <div key={ing.id} className="space-y-2 rounded-xl border border-line bg-card p-3">
             <div className="flex items-start justify-between gap-2">
               <input
                 className={`${input} flex-1`}
@@ -369,7 +368,7 @@ export default function RecipeEditor({
                 placeholder="Ingredient, e.g. yellow onion"
               />
             </div>
-            <div className="grid grid-cols-[3.5rem_4.5rem_1fr] gap-2">
+            <div className="grid grid-cols-[4rem_5rem_1fr] gap-2">
               <input className={small} inputMode="text" value={ing.quantity} onChange={(e) => patchIng(i, { quantity: e.target.value })} placeholder="Qty" aria-label="Quantity" />
               <input className={small} value={ing.unit} onChange={(e) => patchIng(i, { unit: e.target.value })} placeholder="Unit" aria-label="Unit" />
               <select className={small} value={ing.category} onChange={(e) => patchIng(i, { category: e.target.value as DraftIngredient['category'] })} aria-label="Aisle">
@@ -391,10 +390,10 @@ export default function RecipeEditor({
               aria-label="Section"
               autoCapitalize="sentences"
             />
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <div className="flex gap-4 text-sm text-ink-soft">
-                <label className="flex items-center gap-1.5"><input type="checkbox" className="size-4 accent-[var(--accent)]" checked={ing.scalable} onChange={(e) => patchIng(i, { scalable: e.target.checked })} /> scales</label>
-                <label className="flex items-center gap-1.5"><input type="checkbox" className="size-4 accent-[var(--accent)]" checked={ing.optional} onChange={(e) => patchIng(i, { optional: e.target.checked })} /> optional</label>
+            <div className="flex flex-wrap items-center justify-between gap-x-2 pt-1">
+              <div className="flex gap-3 text-sm">
+                <label className="flex min-h-11 items-center gap-2"><input type="checkbox" className="size-5.5 accent-[var(--accent)]" checked={ing.scalable} onChange={(e) => patchIng(i, { scalable: e.target.checked })} /> Scales</label>
+                <label className="flex min-h-11 items-center gap-2"><input type="checkbox" className="size-5.5 accent-[var(--accent)]" checked={ing.optional} onChange={(e) => patchIng(i, { optional: e.target.checked })} /> Optional</label>
               </div>
               <RowControls
                 canRemove={draft.ingredients.length > 1}
@@ -413,17 +412,17 @@ export default function RecipeEditor({
         <button
           type="button"
           onClick={() => set({ ingredients: [...draft.ingredients, blankIngredient()] })}
-          className="text-sm font-medium text-accent underline underline-offset-2"
+          className="min-h-11 font-semibold text-accent underline underline-offset-2"
         >
-          ＋ Add ingredient
+          Add ingredient
         </button>
       </Section>
 
       <Section title="Steps">
         {draft.steps.map((step, i) => (
-          <div key={step.id} className="space-y-2 rounded-2xl border border-line bg-card p-3">
+          <div key={step.id} className="space-y-2 rounded-xl border border-line bg-card p-3">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-ink-faint">Step {i + 1}</span>
+              <span className="font-semibold">Step {i + 1}</span>
               <RowControls
                 canRemove={draft.steps.length > 1}
                 onUp={() => set({ steps: move(draft.steps, i, -1) })}
@@ -437,7 +436,7 @@ export default function RecipeEditor({
               onChange={(e) => patchStep(i, { text: e.target.value })}
               placeholder="Full instructions. Wrap amounts that scale in {{ }}, e.g. Add {{2 tbsp}} butter."
             />
-            <Labeled label="Cook-mode bullets — one per line (optional)">
+            <Labeled label="Shown while cooking: one action per line (optional)">
               <textarea
                 className={`${input} min-h-20`}
                 value={step.brief}
@@ -448,10 +447,10 @@ export default function RecipeEditor({
 
             {/* Photos: up to 3 per step, shown in the reader and cook mode. */}
             <div>
-              <span className="mb-1 block text-sm text-ink-soft">Photos — up to 3 (optional)</span>
+              <span className="mb-1 block text-sm text-ink-soft">Photos, up to 3 (optional)</span>
               <div className="flex flex-wrap gap-2">
                 {step.images.map((url) => (
-                  <div key={url} className="relative size-20 overflow-hidden rounded-xl border border-line">
+                  <div key={url} className="relative size-28 overflow-hidden rounded-xl border border-line">
                     <button
                       type="button"
                       onClick={() => {
@@ -462,7 +461,7 @@ export default function RecipeEditor({
                       className="block size-full"
                     >
                       <img src={photoSrc(url, photoUrls)} alt="" className="size-full object-cover" />
-                      <span className="absolute bottom-1 left-1 grid size-6 place-items-center rounded-full bg-black/60 text-white" aria-hidden="true">
+                      <span className="absolute bottom-2 left-2 grid size-7 place-items-center rounded-full bg-black/60 text-white" aria-hidden="true">
                         <svg viewBox="0 0 24 24" className="size-3.5" fill="none">
                           <path d="M4 20h4L19 9l-4-4L4 16v4z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
                         </svg>
@@ -472,17 +471,17 @@ export default function RecipeEditor({
                       type="button"
                       onClick={() => removePhoto(step.id, url)}
                       aria-label="Remove photo"
-                      className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-black/60 text-white"
+                      className="absolute right-0 top-0 grid size-11 place-items-center text-white"
                     >
-                      <svg viewBox="0 0 24 24" className="size-4" fill="none" aria-hidden="true">
-                        <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-                      </svg>
+                      <span className="grid size-7 place-items-center rounded-full bg-black/60">
+                        <CloseIcon className="size-4" />
+                      </span>
                     </button>
                   </div>
                 ))}
                 {step.images.length < 3 && (
                   <label
-                    className={`grid size-20 cursor-pointer place-items-center rounded-xl border border-dashed border-line text-center text-xs text-ink-soft ${
+                    className={`grid size-28 cursor-pointer place-items-center rounded-xl border border-dashed border-edge text-center ${
                       uploadingStep === step.id ? 'opacity-50' : ''
                     }`}
                   >
@@ -493,7 +492,7 @@ export default function RecipeEditor({
                       disabled={uploadingStep === step.id}
                       className="hidden"
                     />
-                    {uploadingStep === step.id ? 'Adding…' : '＋ Photo'}
+                    {uploadingStep === step.id ? 'Adding…' : 'Add photo'}
                   </label>
                 )}
               </div>
@@ -508,15 +507,15 @@ export default function RecipeEditor({
         <button
           type="button"
           onClick={() => set({ steps: [...draft.steps, blankStep()] })}
-          className="text-sm font-medium text-accent underline underline-offset-2"
+          className="min-h-11 font-semibold text-accent underline underline-offset-2"
         >
-          ＋ Add step
+          Add step
         </button>
       </Section>
 
       <Section title="More">
-        <Labeled label="Equipment — one per line"><textarea className={`${input} min-h-20`} value={draft.equipment} onChange={(e) => set({ equipment: e.target.value })} /></Labeled>
-        <Labeled label="Notes — one per line"><textarea className={`${input} min-h-20`} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} /></Labeled>
+        <Labeled label="Equipment, one per line"><textarea className={`${input} min-h-20`} value={draft.equipment} onChange={(e) => set({ equipment: e.target.value })} /></Labeled>
+        <Labeled label="Notes, one per line"><textarea className={`${input} min-h-20`} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} /></Labeled>
       </Section>
 
       {/* Sticky save bar */}
@@ -531,7 +530,7 @@ export default function RecipeEditor({
             type="button"
             onClick={onCancel}
             disabled={saving}
-            className="grid h-12 flex-1 place-items-center rounded-2xl border border-line text-base font-semibold text-ink-soft transition active:scale-[0.99] disabled:opacity-50"
+            className="grid h-12 flex-1 place-items-center rounded-xl border border-edge text-base font-semibold transition active:scale-[0.99] disabled:opacity-50 bg-card"
           >
             Cancel
           </button>
@@ -539,7 +538,7 @@ export default function RecipeEditor({
             type="button"
             onClick={save}
             disabled={saving || !draft.title.trim()}
-            className="grid h-12 flex-[1.4] place-items-center rounded-2xl bg-accent text-base font-semibold text-white transition active:scale-[0.99] disabled:opacity-50 dark:text-stone-900"
+            className="grid h-12 flex-[1.4] place-items-center rounded-xl bg-accent text-base font-semibold text-white transition active:scale-[0.99] disabled:opacity-50 dark:text-stone-900"
           >
             {saving ? 'Saving…' : approve ? 'Save & add to kitchen' : editingSlug ? 'Save changes' : 'Save recipe'}
           </button>

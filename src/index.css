@@ -5,14 +5,19 @@
  * with wet hands, so type runs large and touch targets stay generous.
  */
 :root {
+  /* Checkboxes, menus and scrollbars follow the phone's light or dark too. */
+  color-scheme: light dark;
   --paper: #faf9f7;
   --card: #ffffff;
   --ink: #1c1917;
   --ink-soft: #57534e;
-  --ink-faint: #8a8580;
-  --line: #e7e3de;
-  --accent: #b45309;
-  --accent-soft: #fef3e2;
+  /* Quiet text. Still 4.5:1 or better on paper, cards and the tint. */
+  --ink-faint: #68625a;
+  --line: #e2ddd6;
+  /* The outline of anything you can press or type in; --line only divides. */
+  --edge: #cfc7bc;
+  --accent: #a94a07;
+  --accent-soft: #f6e9d8;
   --check: #15803d;
 }
 
@@ -22,8 +27,9 @@
     --card: #23211e;
     --ink: #f5f3f0;
     --ink-soft: #b5aea6;
-    --ink-faint: #837c74;
+    --ink-faint: #a69e95;
     --line: #35322e;
+    --edge: #57514a;
     --accent: #fbbf24;
     --accent-soft: #2c2415;
     --check: #4ade80;
@@ -37,6 +43,7 @@
   --color-ink-soft: var(--ink-soft);
   --color-ink-faint: var(--ink-faint);
   --color-line: var(--line);
+  --color-edge: var(--edge);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-check: var(--check);
@@ -44,6 +51,20 @@
   --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI',
     Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-serif: ui-serif, Georgia, Cambria, 'Times New Roman', serif;
+
+  /* Read at arm's length, so the whole scale runs a size up: nothing under
+     14px, body text 17px (iPhone's own body size). */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.375rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5rem;
+
+  /* One corner for every button, field and card. Full circles are only for
+     round icon buttons and the avatar. */
+  --radius-xl: 0.75rem;
+  --radius-2xl: 0.75rem;
 }
 
 html {
@@ -56,6 +77,8 @@ body {
   background-color: var(--paper);
   color: var(--ink);
   font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
   /* Kill the grey flash on tap — it reads as lag on a phone. */
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;

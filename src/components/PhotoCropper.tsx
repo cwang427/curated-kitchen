@@ -60,12 +60,12 @@ export default function PhotoCropper({ src, lockAspect, onCancel, onDone }: Prop
         <button type="button" onClick={onCancel} className="min-h-11 px-2 text-base text-white/80">
           Cancel
         </button>
-        <span className="font-medium">Crop photo</span>
+        <span className="font-semibold">Crop photo</span>
         <button
           type="button"
           onClick={done}
           disabled={!area || busy}
-          className="min-h-11 rounded-full bg-accent px-5 text-base font-semibold text-white disabled:opacity-50 dark:text-stone-900"
+          className="min-h-11 rounded-xl bg-accent px-5 font-semibold text-white disabled:opacity-50 dark:text-stone-900"
         >
           {busy ? 'Saving…' : 'Done'}
         </button>
@@ -98,7 +98,7 @@ export default function PhotoCropper({ src, lockAspect, onCancel, onDone }: Prop
                 type="button"
                 onClick={() => setShape(s.aspect)}
                 aria-pressed={shape === s.aspect}
-                className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-medium ${
+                className={`min-h-11 shrink-0 rounded-xl px-4 font-semibold ${
                   shape === s.aspect ? 'bg-white text-black' : 'bg-white/15 text-white'
                 }`}
               >

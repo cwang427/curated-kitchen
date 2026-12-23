@@ -1,3 +1,4 @@
+import { BowlIcon, CloseIcon } from './Icons'
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router-dom'
@@ -137,7 +138,7 @@ export function AwaitingReview() {
 
   return (
     <section aria-labelledby="review-heading" className="space-y-3 pt-4">
-      <h2 id="review-heading" className="text-sm font-semibold uppercase tracking-wide text-ink-faint">
+      <h2 id="review-heading" className="font-serif text-[1.375rem] font-semibold leading-7">
         Recipes awaiting review
       </h2>
       {recipes.length === 0 && tasks.length === 0 && (
@@ -162,17 +163,17 @@ function ReviewCard({ recipe, you, now, onOpen }: { recipe: Recipe; you: boolean
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full items-center gap-3 rounded-2xl border border-accent/40 bg-card p-3 text-left transition active:scale-[0.99]"
+      className="flex w-full items-center gap-3 rounded-xl border border-edge bg-card p-3 text-left transition active:scale-[0.99]"
     >
       {recipe.cover ? (
         <img src={recipe.cover.thumb} alt="" className="size-16 shrink-0 rounded-xl object-cover" />
       ) : (
-        <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-xl bg-accent-soft text-2xl">
-          🍽
+        <span className="grid size-16 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
+          <BowlIcon className="size-8" />
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="block font-medium leading-snug text-ink">{recipe.title}</span>
+        <span className="block font-semibold leading-snug">{recipe.title}</span>
         <span className="mt-0.5 block text-sm text-ink-soft">
           Ready for review · imported by {by} {agoText(recipe.review?.at ?? null, now)}
         </span>
@@ -201,26 +202,26 @@ function TaskCard({ task }: { task: Task }) {
     void run(task.remove)
   }
   return (
-    <div className="rounded-2xl border border-line bg-card p-3">
+    <div className="rounded-xl border border-line bg-card p-3">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1 pt-1">
-          <p className="truncate font-medium text-ink">{task.name}</p>
+          <p className="truncate font-semibold">{task.name}</p>
           <p
             role={task.tone === 'working' ? 'status' : undefined}
             className={`text-sm ${task.tone === 'failed' ? 'text-red-600 dark:text-red-400' : 'text-ink-soft'}`}
           >
             {task.line}
           </p>
-          {task.keepOpen && <p className="text-xs text-ink-faint">Keep the app open until it’s done.</p>}
+          {task.keepOpen && <p className="text-sm text-ink-soft">Keep the app open until it’s done.</p>}
         </div>
         <button
           type="button"
           aria-label={task.tone === 'failed' ? 'Remove' : 'Stop this import'}
           disabled={busy}
           onClick={remove}
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-xl text-ink-faint transition active:scale-95 disabled:opacity-50"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full transition active:scale-95 disabled:opacity-50"
         >
-          ✕
+          <CloseIcon />
         </button>
       </div>
       {task.progress !== null && (
@@ -234,7 +235,7 @@ function TaskCard({ task }: { task: Task }) {
           disabled={busy}
           onClick={() => void run(task.withoutPhotos!)}
           className={`mt-2 grid h-11 w-full place-items-center rounded-xl text-base disabled:opacity-60 ${
-            task.tone === 'attention' ? 'bg-accent font-semibold text-white dark:text-stone-900' : 'border border-line font-medium text-ink'
+            task.tone === 'attention' ? 'bg-accent font-semibold text-white dark:text-stone-900' : 'border border-edge bg-card font-semibold'
           }`}
         >
           Save without photos
@@ -245,7 +246,7 @@ function TaskCard({ task }: { task: Task }) {
           type="button"
           disabled={busy}
           onClick={() => void run(task.retry!)}
-          className="mt-2 grid h-11 w-full place-items-center rounded-xl border border-line text-base font-medium text-ink disabled:opacity-60"
+          className="mt-2 grid h-11 w-full place-items-center rounded-xl border border-edge bg-card font-semibold disabled:opacity-60"
         >
           Try again
         </button>
@@ -274,8 +275,8 @@ export function NotifyNudge({ where }: { where: 'imports' | 'timers' }) {
     }
   }
   return (
-    <div className="rounded-2xl border border-line bg-card p-3">
-      <p className="text-sm text-ink">
+    <div className="rounded-xl border border-line bg-card p-3">
+      <p>
         {where === 'imports'
           ? 'Get a notification when it’s ready? You can close the app meanwhile.'
           : 'Get an alert when a timer finishes, even with the app closed?'}
@@ -297,7 +298,7 @@ export function NotifyNudge({ where }: { where: 'imports' | 'timers' }) {
         <button
           type="button"
           onClick={() => dismissNudge(where)}
-          className="grid h-11 place-items-center rounded-xl border border-line px-4 text-base font-medium text-ink-soft"
+          className="grid h-11 place-items-center rounded-xl border border-edge px-4 text-base font-semibold bg-card"
         >
           Not now
         </button>
@@ -363,7 +364,7 @@ export function ImportRunner() {
   if (!note || pathname.endsWith('/cook') || (note.hideOn && pathname === note.hideOn)) return null
   return createPortal(
     <div className="pad-safe-bottom fixed inset-x-0 bottom-0 z-40 px-4 pt-2">
-      <div role="status" className="mx-auto mb-3 flex max-w-md items-center gap-2 rounded-2xl border border-line bg-card p-3 shadow-lg">
+      <div role="status" className="mx-auto mb-3 flex max-w-md items-center gap-2 rounded-xl border border-line bg-card p-3 shadow-lg">
         <p className="min-w-0 flex-1 text-sm text-ink">
           {note.text}: <span className="font-semibold">{note.title}</span>
         </p>
@@ -381,9 +382,9 @@ export function ImportRunner() {
           type="button"
           aria-label="Dismiss"
           onClick={() => setNote(null)}
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-xl text-ink-faint"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full"
         >
-          ✕
+          <CloseIcon />
         </button>
       </div>
     </div>,

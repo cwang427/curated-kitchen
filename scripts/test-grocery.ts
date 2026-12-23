@@ -2,7 +2,7 @@
  * Unit test for grocery merge + aisle grouping.
  *   npx tsx scripts/test-grocery.ts
  */
-import { additionFromIngredient, planMerge, groupByAisle, formatGroceryAmount, parseQuickAdd } from '../src/lib/grocery'
+import { additionFromIngredient, planMerge, groupByAisle, formatGroceryAmount, formatGroceryName, parseQuickAdd } from '../src/lib/grocery'
 import type { Addition } from '../src/lib/grocery'
 import type { GroceryItem, Ingredient } from '../src/lib/types'
 
@@ -120,6 +120,15 @@ console.log('parseQuickAdd')
   check('bare item, no amount', bare.quantity === null && bare.name === 'paper towels', JSON.stringify(bare))
 
   check('empty → null', parseQuickAdd('   ') === null)
+}
+
+console.log('formatGroceryName')
+{
+  const named = (p: Partial<GroceryItem>) => formatGroceryName(item(p))
+  check('several of a thing', named({ name: 'yellow onion', quantity: 3 }) === 'yellow onions', named({ name: 'yellow onion', quantity: 3 }))
+  check('one of it', named({ name: 'orange', quantity: 1 }) === 'orange')
+  check('a unit carries the plural', named({ name: 'garlic', quantity: 6, unit: 'clove' }) === 'garlic', named({ name: 'garlic', quantity: 6, unit: 'clove' }))
+  check('no amount: as written', named({ name: 'paper towels' }) === 'paper towels')
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

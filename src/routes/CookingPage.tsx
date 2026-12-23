@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useAppNav } from '../components/nav'
 import AppHeader from '../components/AppHeader'
+import { ClockIcon, NextIcon, TogetherIcon } from '../components/Icons'
 import { useAuth } from '../auth/AuthProvider'
 import { useRecipes } from '../data/recipes'
 import { clearBoard, useCookBoard } from '../data/cookBoard'
@@ -103,26 +104,26 @@ export default function CookingPage() {
         {session && (
           <Link
             to={`/r/${session.recipeSlug}/cook?x=${session.scale}`}
-            className="mb-3 flex items-center gap-2 rounded-xl border border-line bg-card px-4 py-2.5 text-sm text-ink-soft transition active:scale-[0.99]"
+            className="mb-4 flex min-h-14 items-center gap-3 rounded-xl bg-accent-soft py-2 pl-4 pr-3 transition active:scale-[0.99]"
           >
-            <span aria-hidden="true">⇄</span>
-            <span className="min-w-0 flex-1 truncate">
-              Cooking together — <span className="font-medium text-ink">{session.recipeTitle}</span>
+            <TogetherIcon />
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">Cooking together</span>
+              <span className="block truncate text-sm text-ink-soft">{session.recipeTitle}</span>
             </span>
-            <span aria-hidden="true">›</span>
+            <NextIcon className="size-5" />
           </Link>
         )}
 
         {empty ? (
           <div className="mt-16 space-y-3 text-center">
-            <p className="font-serif text-xl">Nothing cooking right now</p>
+            <p className="font-serif text-xl font-semibold">Nothing cooking right now</p>
             <p className="mx-auto max-w-sm text-balance text-sm text-ink-soft">
-              Start a recipe and it shows up here. Cook a few at once — the ribs, the rice, the
-              beans — and this timeline keeps them all in view.
+              Start a recipe and it shows up here. Cook a few at once, and this timeline keeps them all in view.
             </p>
             <Link
               to="/"
-              className="inline-grid h-12 place-items-center rounded-2xl bg-accent px-6 text-base font-semibold text-white dark:text-stone-900"
+              className="inline-grid h-14 place-items-center rounded-xl bg-accent px-6 font-semibold text-white dark:text-stone-900"
             >
               Browse recipes
             </Link>
@@ -130,57 +131,57 @@ export default function CookingPage() {
         ) : (
           <>
             {/* A one-line read on the whole session. */}
-            <p className="mb-3 text-sm text-ink-soft">
+            <p className="mb-3 text-ink-soft">
               {board.dishes.length} {board.dishes.length === 1 ? 'dish' : 'dishes'} cooking
               {attentionCount > 0 && (
                 <>
                   {' · '}
-                  <span className="font-semibold text-accent">
+                  <span className="font-semibold text-ink">
                     {attentionCount} need{attentionCount === 1 ? 's' : ''} you now
                   </span>
                 </>
               )}
               {attentionCount === 0 && soonest && (
-                <> · next check-in {clock((soonest - now) / 1000)}</>
+                <> · next timer in {clock((soonest - now) / 1000)}</>
               )}
             </p>
 
             {/* The strip: one lane per dish, only meaningful while a timer runs. */}
             {timeline.horizonMs !== null && (
-              <div className="rounded-2xl border border-line bg-card p-3">
-                <div className="mb-1 flex justify-between pl-24 text-xs text-ink-faint">
-                  <span>now</span>
-                  {horizonMin >= 10 && <span>+{Math.round(horizonMin / 2)}m</span>}
-                  <span>+{horizonMin}m</span>
+              <div className="border-y border-line py-3">
+                <div className="mb-1 flex justify-between pl-30 text-sm text-ink-soft">
+                  <span>Now</span>
+                  {horizonMin >= 10 && <span>{Math.round(horizonMin / 2)} min</span>}
+                  <span>{horizonMin} min</span>
                 </div>
 
-                <div className="space-y-1.5">
+                <div>
                   {timeline.statuses.map((s) => {
                     const live = s.running.filter((t) => !t.done)
                     const rang = s.running.some((t) => t.done)
                     const stepCount = recipeBySlug.get(s.slug)?.steps.length
                     const barFrac = live[0] ? Math.min(1, (live[0].endsAt - now) / horizonMs) : 0
                     return (
-                      <Link key={s.slug} to={cookHref(s.slug)} className="flex items-center gap-2">
-                        <span className="w-24 shrink-0 pr-1">
-                          <span className="block truncate text-sm leading-tight">{s.title}</span>
-                          <span className="block text-xs text-ink-faint">
-                            step {s.stepIndex + 1}
-                            {stepCount ? `/${stepCount}` : ''}
+                      <Link key={s.slug} to={cookHref(s.slug)} className="flex min-h-14 items-center gap-2 py-1.5">
+                        <span className="w-28 shrink-0 pr-1">
+                          <span className="line-clamp-2 text-sm font-semibold leading-tight">{s.title}</span>
+                          <span className="block text-sm text-ink-soft">
+                            Step {s.stepIndex + 1}
+                            {stepCount ? ` of ${stepCount}` : ''}
                           </span>
                         </span>
-                        <span className="relative h-7 flex-1 overflow-hidden rounded-lg bg-paper">
-                          {/* "now" edge */}
-                          <span className="absolute inset-y-0 left-0 w-0.5 bg-accent/40" aria-hidden="true" />
+                        <span className="relative h-9 flex-1 overflow-clip rounded-xl border border-line bg-card">
+                          {/* The words sit over the bar, not inside it, so a
+                              nearly finished timer still says what it is. */}
                           {live[0] && (
-                            <span
-                              className="absolute inset-y-0 left-0 flex items-center rounded-lg border border-accent/40 bg-accent-soft pl-2 text-xs text-accent"
-                              style={{ width: `${Math.max(barFrac * 100, 12)}%` }}
-                            >
-                              <span className="truncate">
-                                {shortLabel(live[0].label)} {clock(live[0].secondsLeft)}
+                            <>
+                              <span className="absolute inset-y-0 left-0 bg-accent-soft" style={{ width: `${Math.max(barFrac * 100, 3)}%` }} />
+                              <span className="absolute inset-0 flex items-center px-2.5 text-sm">
+                                <span className="truncate">
+                                  <span className="font-semibold tabular-nums">{clock(live[0].secondsLeft)}</span> {shortLabel(live[0].label)}
+                                </span>
                               </span>
-                            </span>
+                            </>
                           )}
                           {/* Extra concurrent timers as end-cap dots. */}
                           {live.slice(1).map((t) => (
@@ -192,39 +193,26 @@ export default function CookingPage() {
                             />
                           ))}
                           {rang && (
-                            <span className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-white dark:text-stone-900">
-                               up
+                            <span className="absolute inset-y-0 right-0 flex items-center bg-accent px-2.5 text-sm font-semibold text-white dark:text-stone-900">
+                              Time’s up
                             </span>
                           )}
                           {live.length === 0 && !rang && (
-                            <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs font-medium text-accent">
-                              hands-on
-                            </span>
+                            <span className="absolute inset-0 flex items-center px-2.5 text-sm text-ink-soft">No timer running</span>
                           )}
                         </span>
                       </Link>
                     )
                   })}
                 </div>
-
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 pl-24 text-xs text-ink-faint">
-                  <span>
-                    <span className="mr-1 inline-block size-2.5 rounded-sm border border-accent/40 bg-accent-soft align-[-1px]" />
-                    a timer running
-                  </span>
-                  <span>
-                    <span className="mr-1 inline-block size-2.5 rounded-full bg-accent align-[-1px]" />
-                    needs you now
-                  </span>
-                </div>
               </div>
             )}
 
             {/* Up next: the actual to-do surface, merged and time-sorted. */}
-            <h2 className="mb-2 mt-6 text-sm font-semibold uppercase tracking-wide text-ink-faint">
+            <h2 className="mb-1 mt-6 font-serif text-[1.375rem] font-semibold leading-7">
               Up next
             </h2>
-            <ul className="space-y-2">
+            <ul className="divide-y divide-line">
               {timeline.agenda.map((item) => (
                 <AgendaRow
                   key={item.key}
@@ -243,9 +231,9 @@ export default function CookingPage() {
             <div className="mt-6 flex items-center justify-between">
               <Link
                 to="/"
-                className="text-sm font-medium text-accent underline underline-offset-2"
+                className="grid min-h-11 place-items-center font-semibold text-accent underline underline-offset-2"
               >
-                + Cook another recipe
+                Cook another recipe
               </Link>
               <button
                 type="button"
@@ -254,7 +242,7 @@ export default function CookingPage() {
                     clearBoard()
                   }
                 }}
-                className="text-sm text-ink-faint underline underline-offset-2"
+                className="min-h-11 text-ink-soft underline underline-offset-2"
               >
                 Clear all
               </button>
@@ -282,50 +270,27 @@ function AgendaRow({
   onOpen: () => void
 }) {
   const stepCount = recipe?.steps.length
-  const stepLabel = stepCount ? `step ${stepIndex + 1}/${stepCount}` : null
+  const stepLabel = stepCount ? `step ${stepIndex + 1} of ${stepCount}` : null
   const line = currentLine(recipe, stepIndex)
 
-  // The "when" chip: now for anything needing you, else a live countdown.
-  const when =
-    item.kind === 'timer' && item.endsAt !== null ? clock((item.endsAt - now) / 1000) : 'now'
-  const urgent = item.kind === 'now'
+  // "Now" for anything needing you, else the timer's live countdown.
+  const when = item.kind === 'timer' && item.endsAt !== null ? clock((item.endsAt - now) / 1000) : 'Now'
 
   return (
     <li>
-      <button
-        type="button"
-        onClick={onOpen}
-        className={`flex w-full items-center gap-3 rounded-2xl border px-3 py-3 text-left transition active:scale-[0.99] ${
-          item.done
-            ? 'border-accent bg-accent-soft'
-            : urgent
-              ? 'border-accent/50 bg-card'
-              : 'border-line bg-card'
-        }`}
-      >
-        <span className="w-14 shrink-0 text-center">
-          <span
-            className={`block text-lg font-semibold tabular-nums leading-none ${urgent ? 'text-accent' : ''}`}
-          >
-            {when}
-          </span>
-          {item.kind === 'timer' && (
-            <span className="mt-0.5 block text-[10px] uppercase tracking-wide text-ink-faint">
-              until
-            </span>
-          )}
-        </span>
+      <button type="button" onClick={onOpen} className="flex min-h-16 w-full items-center gap-3 py-3 text-left transition active:opacity-60">
+        <span className={`w-16 shrink-0 text-lg font-semibold tabular-nums ${item.kind === 'now' ? 'text-accent' : ''}`}>{when}</span>
 
         <span className="min-w-0 flex-1">
           {item.done ? (
             <>
-              <span className="block font-medium">Timer’s up — {shortLabel(item.label)}</span>
+              <span className="block font-semibold">Time’s up: {shortLabel(item.label)}</span>
               <span className="block truncate text-sm text-ink-soft">{item.dishTitle}</span>
             </>
           ) : item.kind === 'now' ? (
             <>
-              <span className="font-medium leading-snug line-clamp-2">
-                {line ? <StepText line={line} scale={scale} /> : item.dishTitle}
+              <span className="line-clamp-2">
+                {line ? <StepText line={line} scale={scale} /> : 'Carry on with this dish'}
               </span>
               <span className="block truncate text-sm text-ink-soft">
                 {item.dishTitle}
@@ -334,7 +299,7 @@ function AgendaRow({
             </>
           ) : (
             <>
-              <span className="block font-medium">{item.dishTitle}</span>
+              <span className="block font-semibold">{item.dishTitle}</span>
               <span className="block truncate text-sm text-ink-soft">
                 {shortLabel(item.label)}
                 {stepLabel && ` · ${stepLabel}`}
@@ -343,19 +308,7 @@ function AgendaRow({
           )}
         </span>
 
-        {item.done ? (
-          <span className="shrink-0 rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-white dark:text-stone-900">
-            now
-          </span>
-        ) : item.kind === 'now' ? (
-          <span className="shrink-0 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent">
-            do now
-          </span>
-        ) : (
-          <span className="shrink-0 text-ink-faint" aria-hidden="true">
-            ⏱
-          </span>
-        )}
+        {item.kind === 'timer' ? <ClockIcon className="size-5 text-ink-soft" /> : <NextIcon className="size-5 text-ink-soft" />}
       </button>
     </li>
   )

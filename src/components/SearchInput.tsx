@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { SearchIcon } from './Icons'
 
 interface Props {
   value: string
@@ -16,7 +17,8 @@ export default function SearchInput({ value, onChange, placeholder, label }: Pro
   const input = useRef<HTMLInputElement>(null)
   const wasTyping = useRef(false)
   return (
-    <div className="relative">
+    <div className="relative min-w-0 flex-1">
+      <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-5.5 -translate-y-1/2 text-ink-soft" />
       <input
         ref={input}
         type="search"
@@ -25,7 +27,7 @@ export default function SearchInput({ value, onChange, placeholder, label }: Pro
         placeholder={placeholder}
         aria-label={label}
         enterKeyHint="search"
-        className="min-h-12 w-full rounded-xl border border-line bg-card pl-4 pr-12 text-base outline-none placeholder:text-ink-faint focus:border-accent"
+        className="h-12 w-full rounded-xl border border-edge bg-card pl-11 pr-12 text-base outline-none placeholder:text-ink-faint focus:border-accent"
       />
       {value && (
         <button

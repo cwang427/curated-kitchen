@@ -1,11 +1,13 @@
-import { useLayoutEffect, useRef } from 'react'
+import type { ReactNode } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { Link, useAppNav } from './nav'
 import { useReviewRecipes } from '../data/recipes'
 import { useFeedback } from '../data/feedback'
 
 interface Props {
-  title?: string
+  /** The screen's name; the kitchen's own name when left out. `null` for none
+   * (a recipe's title is on its page, and once is enough). */
+  title?: string | null
   /** Show a back chevron to this screen's parent (a recipe → the kitchen, cook
    * mode → its recipe; see components/nav.tsx) — the same place a swipe goes. */
   back?: boolean
@@ -16,9 +18,15 @@ interface Props {
   add?: boolean
   /** Show the grocery-list (cart) shortcut. */
   cart?: boolean
+  /** This screen's own buttons, before and after the cart. */
+  before?: ReactNode
+  after?: ReactNode
 }
 
-export default function AppHeader({ title, back, onBack, add, cart }: Props) {
+/** Every round icon button up here: 44pt, no outline. */
+export const HEADER_BUTTON = 'relative grid size-11 shrink-0 place-items-center rounded-full transition active:bg-line'
+
+export default function AppHeader({ title, back, onBack, add, cart, before, after }: Props) {
   const { user, profile, household } = useAuth()
   // Email/password accounts carry no auth displayName, so prefer the profile's.
   const displayName = profile?.displayName ?? user?.displayName ?? user?.email ?? '?'
@@ -33,58 +41,39 @@ export default function AppHeader({ title, back, onBack, add, cart }: Props) {
   const feedback = useFeedback()
   const openFeedback = feedback.owner ? feedback.items.filter((f) => !f.done).length : 0
   const { goUp } = useAppNav()
-  const backClass =
-    '-ml-1 grid size-9 shrink-0 place-items-center rounded-full text-ink-soft transition active:bg-line'
-
-  // Publish the header's real height as --app-header-h, so bars that stick
-  // below it (the recipe page's scale bar) sit right under it. It isn't a fixed
-  // number: on an installed iPhone app the top clearance makes it ~150px.
-  const ref = useRef<HTMLElement>(null)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const publish = () => document.documentElement.style.setProperty('--app-header-h', `${el.offsetHeight}px`)
-    publish()
-    const observer = new ResizeObserver(publish)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
 
   return (
     // Sticky: the header (with its shortcuts) stays at the top while you scroll.
-    <header ref={ref} className="pad-safe-top sticky top-0 z-20 border-b border-line bg-paper">
-      <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 pb-3">
-        <div className="flex min-w-0 items-center gap-2">
-          {back && (
-            <button type="button" onClick={onBack ?? goUp} aria-label="Back" className={backClass}>
-              <BackChevron />
-            </button>
-          )}
-          <Link to="/" className="min-w-0">
-            <span className="block truncate font-serif text-xl tracking-tight">
-              {title ?? 'Curated Kitchen'}
-            </span>
-            {household && !title && (
-              <span className="block truncate text-xs text-ink-faint">{household.name}</span>
-            )}
-          </Link>
-        </div>
+    <header className="pad-safe-top sticky top-0 z-20 bg-paper">
+      <div className={`mx-auto flex max-w-3xl items-center gap-1 pb-1 pr-2 ${back ? 'pl-2' : 'pl-4'}`}>
+        {back && (
+          <button type="button" onClick={onBack ?? goUp} aria-label="Back" className={HEADER_BUTTON}>
+            <BackChevron />
+          </button>
+        )}
+        {title === null ? (
+          <span className="flex-1" />
+        ) : (
+          <h1 className={`min-w-0 flex-1 truncate font-serif font-semibold ${back ? 'text-2xl' : 'text-[1.75rem] leading-10'}`}>
+            {title ?? household?.name ?? 'Curated Kitchen'}
+          </h1>
+        )}
 
-        <div className="flex shrink-0 items-center gap-2">
+        {before}
         {canAdd && (
           <Link
             to="/add"
             title="Add a recipe"
             aria-label={waiting ? `Add a recipe — ${waiting} awaiting review` : 'Add a recipe'}
-            className="relative grid size-9 place-items-center rounded-full border border-line text-ink-soft transition active:bg-line"
+            className={HEADER_BUTTON}
           >
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" aria-hidden="true">
+            <svg viewBox="0 0 24 24" className="size-6" fill="none" aria-hidden="true">
               <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
             {waiting > 0 && (
               <span
                 aria-hidden
-                className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-semibold text-white dark:text-stone-900"
+                className="absolute right-0 top-0 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-semibold text-white dark:text-stone-900"
               >
                 {waiting}
               </span>
@@ -96,9 +85,9 @@ export default function AppHeader({ title, back, onBack, add, cart }: Props) {
             to="/list"
             title="Grocery list"
             aria-label="Grocery list"
-            className="grid size-9 place-items-center rounded-full border border-line text-ink-soft transition active:bg-line"
+            className={HEADER_BUTTON}
           >
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" aria-hidden="true">
+            <svg viewBox="0 0 24 24" className="size-6" fill="none" aria-hidden="true">
               <path
                 d="M4 5h2l1.5 10.5A2 2 0 0 0 9.5 17h7a2 2 0 0 0 2-1.6L20 8H7"
                 stroke="currentColor"
@@ -111,11 +100,13 @@ export default function AppHeader({ title, back, onBack, add, cart }: Props) {
             </svg>
           </Link>
         )}
-        <Link
+        {after}
+        {/* Settings hangs off the kitchen, so its button is only there. */}
+        {!back && <Link
           to="/settings"
           title="Settings"
           aria-label={openFeedback ? `Settings — ${openFeedback} feedback waiting` : 'Settings'}
-          className="relative rounded-full border border-line"
+          className={HEADER_BUTTON}
         >
           {user?.photoURL ? (
             <img
@@ -125,20 +116,19 @@ export default function AppHeader({ title, back, onBack, add, cart }: Props) {
               className="size-9 rounded-full"
             />
           ) : (
-            <span className="grid size-9 place-items-center rounded-full bg-accent-soft text-sm font-semibold text-accent">
+            <span className="grid size-9 place-items-center rounded-full bg-accent-soft font-semibold text-accent">
               {displayName.slice(0, 1).toUpperCase()}
             </span>
           )}
           {openFeedback > 0 && (
             <span
               aria-hidden
-              className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-semibold text-white dark:text-stone-900"
+              className="absolute right-0 top-0 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-semibold text-white dark:text-stone-900"
             >
               {openFeedback}
             </span>
           )}
-        </Link>
-        </div>
+        </Link>}
       </div>
     </header>
   )

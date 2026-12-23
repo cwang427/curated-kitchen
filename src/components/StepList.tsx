@@ -1,5 +1,7 @@
-import { formatIngredient, formatStepQuantity, ingredientsAtStep, isDivided, parseStepText } from '../lib/quantity'
+import { formatDuration, formatIngredient, formatStepQuantity, formatTemperature, unstatedIngredients, isDivided, parseStepText } from '../lib/quantity'
 import { photoSrc, usePhotoUrls } from '../data/photos'
+import CheckIcon from './CheckIcon'
+import { ClockIcon, ThermometerIcon } from './Icons'
 import { PhotoStrip } from './PhotoViewer'
 import type { Ingredient, Step } from '../lib/types'
 
@@ -10,15 +12,6 @@ interface Props {
   scale: number
   done: Set<string>
   onToggle: (id: string) => void
-}
-
-function formatTimer(seconds: number): string {
-  if (seconds < 60) return `${seconds}s`
-  const minutes = Math.round(seconds / 60)
-  if (minutes < 60) return `${minutes} min`
-  const hours = Math.floor(minutes / 60)
-  const rest = minutes % 60
-  return rest === 0 ? `${hours} hr` : `${hours} hr ${rest} min`
 }
 
 function StepRow({
@@ -36,7 +29,7 @@ function StepRow({
   done: boolean
   onToggle: () => void
 }) {
-  const used = ingredientsAtStep(
+  const unstated = unstatedIngredients(
     step.text,
     step.ingredientIds.map((id) => ingredients.get(id)).filter((i): i is Ingredient => i !== undefined),
   )
@@ -48,25 +41,27 @@ function StepRow({
     .filter((src): src is string => !!src)
 
   return (
-    <li className="flex gap-3">
+    <li className="flex gap-2">
       <button
         type="button"
         onClick={onToggle}
         aria-pressed={done}
         aria-label={`Mark step ${index} ${done ? 'not done' : 'done'}`}
-        className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-full border text-sm font-semibold tabular-nums transition ${
-          done
-            ? 'border-check bg-check text-white'
-            : 'border-line bg-card text-ink-soft'
-        }`}
+        className="-ml-1 -mt-2 grid size-11 shrink-0 place-items-center"
       >
-        {done ? '✓' : index}
+        <span
+          className={`grid size-9 place-items-center rounded-full border font-semibold tabular-nums transition ${
+            done ? 'border-check bg-check text-white dark:text-stone-900' : 'border-edge bg-card'
+          }`}
+        >
+          {done ? <CheckIcon /> : index}
+        </span>
       </button>
 
       {/* min-w-0: let a wide photo row scroll inside the step instead of
           stretching the page sideways. */}
-      <div className={`min-w-0 flex-1 space-y-2 pb-2 ${done ? 'opacity-50' : ''}`}>
-        <p className="text-[17px] leading-relaxed">
+      <div className={`min-w-0 flex-1 space-y-2 pb-2 ${done ? 'opacity-60' : ''}`}>
+        <p className="leading-relaxed">
           {parseStepText(step.text).map((segment, i) =>
             segment.type === 'text' ? (
               <span key={i}>{segment.value}</span>
@@ -78,40 +73,36 @@ function StepRow({
           )}
         </p>
 
-        {(used.length > 0 || step.timers.length > 0 || step.temperature) && (
-          <div className="flex flex-wrap gap-1.5 text-xs">
-            {used.map((ingredient) => {
-              const formatted = formatIngredient(ingredient, scale)
-              return (
-                <span
-                  key={ingredient.id}
-                  className="rounded-full bg-accent-soft px-2 py-1 text-accent"
-                >
-                  {[formatted.quantity, formatted.unit, formatted.item]
-                    .filter(Boolean)
-                    .join(' ')}
-                  {/* The whole amount: the step's text doesn't say its part. */}
-                  {isDivided(ingredient) && formatted.quantity ? ', divided' : ''}
-                </span>
-              )
-            })}
-
+        {/* Only amounts the text leaves out, as plain words: it used to be a
+            row of pills, which looked like buttons and did nothing. */}
+        {unstated.length > 0 && (
+          <p className="text-sm text-ink-soft">
+            Uses{' '}
+            {unstated
+              .map((ingredient) => {
+                const formatted = formatIngredient(ingredient, scale)
+                const text = [formatted.quantity, formatted.unit, formatted.item].filter(Boolean).join(' ')
+                // The whole recipe's amount, so say when it's split between steps.
+                return isDivided(ingredient) && formatted.quantity ? `${text} (divided)` : text
+              })
+              .join(', ')}
+          </p>
+        )}
+        {(step.timers.length > 0 || step.temperature) && (
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-soft">
             {step.temperature && (
-              <span className="rounded-full border border-line px-2 py-1 text-ink-soft">
-                {step.temperature.value}°{step.temperature.unit}
-                {step.temperature.mode !== 'other' && ` ${step.temperature.mode}`}
-              </span>
+              <li className="flex items-center gap-1.5">
+                <ThermometerIcon className="size-5" />
+                {formatTemperature(step.temperature)}
+              </li>
             )}
-
             {step.timers.map((timer) => (
-              <span
-                key={timer.label}
-                className="rounded-full border border-line px-2 py-1 text-ink-soft"
-              >
-                ⏱ {timer.label} · {formatTimer(timer.seconds)}
-              </span>
+              <li key={timer.label} className="flex items-center gap-1.5">
+                <ClockIcon className="size-5" />
+                {timer.label}, {formatDuration(timer.seconds)}
+              </li>
             ))}
-          </div>
+          </ul>
         )}
 
         <PhotoStrip srcs={photos} className="pt-1" />
@@ -159,7 +150,7 @@ export default function StepList({
 
       {sections.map(({ group, items }) => (
         <div key={group}>
-          <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-faint">
+          <h3 className="mb-3 font-semibold">
             {group}
           </h3>
           <ol className="space-y-4">

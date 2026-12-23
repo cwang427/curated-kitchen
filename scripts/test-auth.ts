@@ -4,6 +4,7 @@
  *
  *   npm run test:auth
  */
+import { describeFirestoreError } from '../src/lib/errors'
 import { describeResetError, describeSignInError } from '../src/lib/authErrors'
 
 let passed = 0
@@ -39,6 +40,15 @@ eq('a mistyped address is said', describeResetError('auth/invalid-email'), descr
 eq('anything unexpected is said, and is about the reset', /reset|email/i.test(describeResetError('auth/something-new') ?? ''), true)
 eq('…also with no code at all', /reset|email/i.test(describeResetError(undefined) ?? ''), true)
 eq('friends never read "Firebase" here either', CODES.filter((c) => /firebase/i.test(describeResetError(c) ?? '')), [])
+
+console.log('Using the app')
+const DATA_CODES = ['permission-denied', 'unauthenticated', 'unavailable', 'deadline-exceeded', 'auth/network-request-failed', 'internal', undefined]
+const said = (code: string | undefined) =>
+  describeFirestoreError(Object.assign(new Error('FirebaseError: Missing or insufficient permissions.'), { code }), 'save your score')
+eq('every failure names what didn’t happen', DATA_CODES.filter((c) => !said(c).includes('save your score')), [])
+eq('friends never read developer words', DATA_CODES.filter((c) => /fire(base|store)|rules|console|database/i.test(said(c))), [])
+eq('no signal reads differently from not being allowed', said('unavailable') === said('permission-denied'), false)
+eq('an unexpected failure keeps its code, to pass on', said('internal').includes('internal'), true)
 
 console.log(`\n${passed} passed, ${failed} failed`)
 process.exit(failed > 0 ? 1 : 0)

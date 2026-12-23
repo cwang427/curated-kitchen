@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import AppHeader from '../components/AppHeader'
 import { useAuth } from '../auth/AuthProvider'
 import { addToList, clearChecked, removeItem, toggleItem, useGroceryList } from '../data/grocery'
-import { categoryLabel, formatGroceryAmount, groupByAisle, parseQuickAdd } from '../lib/grocery'
+import { categoryLabel, formatGroceryAmount, formatGroceryName, groupByAisle, parseQuickAdd } from '../lib/grocery'
 import { GROCERY_CATEGORIES, type GroceryCategory, type GroceryItem } from '../lib/types'
 
 function ItemRow({
@@ -20,11 +20,11 @@ function ItemRow({
           type="checkbox"
           checked={item.checked}
           onChange={() => toggleItem(householdId, item.id, !item.checked)}
-          className="size-5 shrink-0 accent-[var(--check)]"
+          className="size-6 shrink-0 accent-[var(--check)]"
         />
         <span className={item.checked ? 'text-ink-faint line-through' : ''}>
-          {amount && <span className="font-medium tabular-nums">{amount} </span>}
-          {item.name}
+          {amount && <span className="font-semibold tabular-nums">{amount} </span>}
+          {formatGroceryName(item)}
           {item.note && <span className="text-ink-faint"> · {item.note}</span>}
         </span>
       </label>
@@ -32,9 +32,9 @@ function ItemRow({
         type="button"
         onClick={() => removeItem(householdId, item.id)}
         aria-label={`Remove ${item.name}`}
-        className="grid size-9 shrink-0 place-items-center rounded-full text-ink-faint transition active:bg-line"
+        className="grid size-11 shrink-0 place-items-center rounded-full text-ink-faint transition active:bg-line"
       >
-        <svg viewBox="0 0 24 24" className="size-4" fill="none" aria-hidden="true">
+        <svg viewBox="0 0 24 24" className="size-5" fill="none" aria-hidden="true">
           <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         </svg>
       </button>
@@ -94,25 +94,25 @@ export default function GroceryListPage() {
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Add an item — e.g. 2 lemons, milk…"
+              placeholder="Add an item, like 2 lemons"
               aria-label="Add an item"
               autoCapitalize="none"
-              className="min-h-12 min-w-0 flex-1 rounded-xl border border-line bg-card px-4 text-base outline-none placeholder:text-ink-faint focus:border-accent"
+              className="min-h-12 min-w-0 flex-1 rounded-xl border border-edge bg-card px-4 text-base outline-none placeholder:text-ink-faint focus:border-accent"
             />
             <button
               type="submit"
               disabled={!parsed || adding}
-              className="min-h-12 shrink-0 rounded-xl bg-accent px-5 text-sm font-semibold text-white transition active:scale-[0.98] disabled:opacity-50 dark:text-stone-900"
+              className="min-h-12 shrink-0 rounded-xl bg-accent px-5 font-semibold text-white transition active:scale-[0.98] disabled:opacity-50 dark:text-stone-900"
             >
               Add
             </button>
           </div>
 
           {parsed && (
-            <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-ink-faint">
+            <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-ink-soft">
               <span>
                 Adding{' '}
-                <span className="font-medium text-ink-soft">
+                <span className="font-semibold text-ink">
                   {[
                     formatGroceryAmount({
                       id: '', name: '', canonical: '', quantity: parsed.quantity,
@@ -133,7 +133,7 @@ export default function GroceryListPage() {
                   setAisleTouched(true)
                 }}
                 aria-label="Aisle"
-                className="rounded-lg border border-line bg-card px-2 py-1 text-sm text-ink-soft outline-none focus:border-accent"
+                className="min-h-11 rounded-xl border border-edge bg-card px-2 outline-none focus:border-accent"
               >
                 {GROCERY_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -155,9 +155,9 @@ export default function GroceryListPage() {
 
         {!loading && items.length === 0 && (
           <div className="mt-16 space-y-2 text-center">
-            <p className="font-serif text-xl">Nothing on the list yet</p>
+            <p className="font-serif text-xl font-semibold">Nothing on the list yet</p>
             <p className="mx-auto max-w-sm text-balance text-sm text-ink-soft">
-              Add an item above, or open a recipe and tap <strong>Add to grocery list</strong>.
+              Add an item above, or open a recipe and tap <strong>Add to groceries</strong>.
             </p>
           </div>
         )}
@@ -166,7 +166,7 @@ export default function GroceryListPage() {
         <div className="mt-5 space-y-6">
           {aisles.map((aisle) => (
             <section key={aisle.category}>
-              <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-ink-faint">
+              <h2 className="mb-1 font-serif text-[1.375rem] font-semibold leading-7">
                 {aisle.label}
               </h2>
               <ul className="divide-y divide-line">
@@ -182,18 +182,18 @@ export default function GroceryListPage() {
         {checked.length > 0 && (
           <section className="mt-8">
             <div className="mb-1 flex items-center justify-between">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-faint">
-                In the cart ({checked.length})
+              <h2 className="font-serif text-[1.375rem] font-semibold leading-7">
+                In the cart
               </h2>
               <button
                 type="button"
                 onClick={() => clearChecked(householdId)}
-                className="text-sm text-accent underline underline-offset-2"
+                className="min-h-11 font-semibold text-accent underline underline-offset-2"
               >
-                Clear
+                Remove these
               </button>
             </div>
-            <ul className="divide-y divide-line opacity-70">
+            <ul className="divide-y divide-line">
               {checked.map((item) => (
                 <ItemRow key={item.id} item={item} householdId={householdId} />
               ))}

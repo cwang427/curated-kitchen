@@ -32,7 +32,15 @@ export async function promoteToMember(): Promise<void> {}
 export async function demoteToFriend(): Promise<void> {}
 export async function leaveHousehold(): Promise<void> {}
 
+// One result kept between renders, like the real hook's state: a new array each
+// time would set off CopyRecipeSheet's lookup again and again.
+let kept: { kitchens: Household[]; pending: number } | null = null
 export function useHouseholds(ids: string[]): { kitchens: Household[]; pending: number } {
+  if (ids.length === 0) return NONE
+  return (kept ??= previewKitchens(ids))
+}
+const NONE: { kitchens: Household[]; pending: number } = { kitchens: [], pending: 0 }
+function previewKitchens(ids: string[]): { kitchens: Household[]; pending: number } {
   // Mirror the ?asfriend view: 'u' is a guest of the shared kitchen, a member
   // only of their own "Weeknight Solo". ?kitchensloading leaves the second
   // kitchen still on its way, to check the "Loading 1 more kitchen…" row.

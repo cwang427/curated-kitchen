@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import AppHeader from '../components/AppHeader'
+import { CloseIcon } from '../components/Icons'
 import { historyDepth } from '../components/nav'
 import RecipeEditor from '../components/RecipeEditor'
 import { useAuth } from '../auth/AuthProvider'
@@ -192,7 +193,7 @@ export default function AddRecipePage() {
               onChange={(e) => setLink(e.target.value)}
               placeholder="https://…"
               aria-label="Recipe link"
-              className="min-h-14 w-full rounded-2xl border border-line bg-card px-4 text-base outline-none placeholder:text-ink-faint focus:border-accent"
+              className="min-h-14 w-full rounded-xl border border-edge bg-card px-4 text-base outline-none placeholder:text-ink-faint focus:border-accent"
             />
             {error && (
               <p role="alert" className="text-sm text-red-600 dark:text-red-400">
@@ -209,7 +210,7 @@ export default function AddRecipePage() {
               onChange={(e) => setText(e.target.value)}
               placeholder="Paste the recipe here"
               aria-label="Recipe text"
-              className="min-h-64 w-full rounded-2xl border border-line bg-card p-4 text-base outline-none placeholder:text-ink-faint focus:border-accent"
+              className="min-h-64 w-full rounded-xl border border-edge bg-card p-4 text-base outline-none placeholder:text-ink-faint focus:border-accent"
             />
             {error && (
               <p role="alert" className="text-sm text-red-600 dark:text-red-400">
@@ -227,23 +228,25 @@ export default function AddRecipePage() {
                 {photos.map((p, i) => (
                   <div key={i} className="relative">
                     {p.src ? (
-                      <img src={p.src} alt={`Recipe photo ${i + 1}`} className="h-28 w-full rounded-xl border border-line object-cover" />
+                      <img src={p.src} alt={`Recipe photo ${i + 1}`} className="h-28 w-full rounded-xl border border-edge object-cover" />
                     ) : (
-                      <div className="flex h-28 w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-line bg-card px-2 text-center">
+                      <div className="flex h-28 w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-edge bg-card px-2 text-center">
                         <svg viewBox="0 0 24 24" className="size-7 text-ink-faint" fill="none" aria-hidden="true">
                           <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
                           <path d="M14 3v5h5" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
                         </svg>
-                        <span className="w-full truncate text-xs text-ink-soft">{p.name || 'PDF'}</span>
+                        <span className="w-full truncate text-sm text-ink-soft">{p.name || 'PDF'}</span>
                       </div>
                     )}
                     <button
                       type="button"
                       onClick={() => removePhoto(i)}
                       aria-label={`Remove ${p.src ? 'photo' : 'PDF'} ${i + 1}`}
-                      className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/60 text-base leading-none text-white"
+                      className="absolute right-0 top-0 grid size-11 place-items-center text-white"
                     >
-                      ×
+                      <span className="grid size-7 place-items-center rounded-full bg-black/60">
+                        <CloseIcon className="size-4" />
+                      </span>
                     </button>
                   </div>
                 ))}
@@ -251,14 +254,14 @@ export default function AddRecipePage() {
             )}
 
             {photos.length < MAX_PHOTOS && (
-              <label className="grid min-h-32 cursor-pointer place-items-center rounded-2xl border border-dashed border-line bg-card p-6 text-center text-sm text-ink-soft">
+              <label className="grid min-h-32 cursor-pointer place-items-center rounded-xl border border-dashed border-edge bg-card p-6 text-center">
                 <input type="file" accept="image/*,application/pdf,.pdf" multiple onChange={onPickImages} className="hidden" />
                 {preparing ? (
                   <span>Adding…</span>
                 ) : photos.length > 0 ? (
                   <span>
                     Add another photo or PDF
-                    <span className="mt-1 block text-xs">{photos.length} of {MAX_PHOTOS} added</span>
+                    <span className="mt-1 block text-sm text-ink-soft">{photos.length} of {MAX_PHOTOS} added</span>
                   </span>
                 ) : (
                   <span>Tap to add photos or a PDF</span>
@@ -286,9 +289,9 @@ export default function AddRecipePage() {
               <button
                 type="button"
                 onClick={() => open('link')}
-                className="w-full rounded-2xl border border-line bg-card p-4 text-left transition active:scale-[0.99]"
+                className="w-full rounded-xl border border-edge bg-card p-4 text-left transition active:scale-[0.99]"
               >
-                <span className="block font-medium">Add from URL</span>
+                <span className="block font-semibold">Add from URL</span>
                 <span className="mt-0.5 block text-sm text-ink-soft">
                   Paste a link to a recipe. Works for most recipe sites. (Paywalled sites won’t work.)
                 </span>
@@ -298,9 +301,9 @@ export default function AddRecipePage() {
             <button
               type="button"
               onClick={() => open('text')}
-              className="w-full rounded-2xl border border-line bg-card p-4 text-left transition active:scale-[0.99]"
+              className="w-full rounded-xl border border-edge bg-card p-4 text-left transition active:scale-[0.99]"
             >
-              <span className="block font-medium">Add from pasted text</span>
+              <span className="block font-semibold">Add from pasted text</span>
               <span className="mt-0.5 block text-sm text-ink-soft">
                 Copy a recipe in text format from anywhere, and paste here
               </span>
@@ -310,9 +313,9 @@ export default function AddRecipePage() {
               <button
                 type="button"
                 onClick={() => open('capture')}
-                className="w-full rounded-2xl border border-line bg-card p-4 text-left transition active:scale-[0.99]"
+                className="w-full rounded-xl border border-edge bg-card p-4 text-left transition active:scale-[0.99]"
               >
-                <span className="block font-medium">Add from photo or PDF</span>
+                <span className="block font-semibold">Add from photo or PDF</span>
                 <span className="mt-0.5 block text-sm text-ink-soft">
                   Upload screenshots/pictures of a recipe or a PDF
                 </span>
@@ -323,9 +326,9 @@ export default function AddRecipePage() {
             <button
               type="button"
               onClick={() => open('edit')}
-              className="w-full rounded-2xl border border-line bg-card p-4 text-left transition active:scale-[0.99]"
+              className="w-full rounded-xl border border-edge bg-card p-4 text-left transition active:scale-[0.99]"
             >
-              <span className="block font-medium">Start from scratch</span>
+              <span className="block font-semibold">Start from scratch</span>
               <span className="mt-0.5 block text-sm text-ink-soft">Type in the recipe yourself</span>
             </button>
             <AwaitingReview />
@@ -344,7 +347,7 @@ function ImportButton({ onClick, disabled, starting, label = 'Import' }: { onCli
       type="button"
       onClick={onClick}
       disabled={disabled || starting}
-      className="grid h-14 w-full place-items-center rounded-2xl bg-accent text-base font-semibold text-white transition active:scale-[0.99] disabled:opacity-50 dark:text-stone-900"
+      className="grid h-14 w-full place-items-center rounded-xl bg-accent font-semibold text-white transition active:scale-[0.99] disabled:opacity-50 dark:text-stone-900"
     >
       {starting ? 'Starting…' : label}
     </button>
@@ -353,7 +356,7 @@ function ImportButton({ onClick, disabled, starting, label = 'Import' }: { onCli
 
 function BackLink({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="w-full text-center text-sm text-ink-faint underline underline-offset-2">
+    <button type="button" onClick={onClick} className="min-h-11 w-full text-center text-ink-soft underline underline-offset-2">
       Back
     </button>
   )

@@ -1,7 +1,9 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 import { Link, useAppNav } from '../components/nav'
-import AppHeader from '../components/AppHeader'
+import AppHeader, { HEADER_BUTTON } from '../components/AppHeader'
+import { MoreIcon } from '../components/Icons'
+import { MenuSheet, type MenuAction } from '../components/Sheet'
 import AddToListSheet from '../components/AddToListSheet'
 import CopyRecipeSheet from '../components/CopyRecipeSheet'
 import IngredientList from '../components/IngredientList'
@@ -16,7 +18,7 @@ import { photoSrc, usePhotoUrls } from '../data/photos'
 import PhotoViewer from '../components/PhotoViewer'
 import { getDish, removeDish } from '../data/cookBoard'
 import { describeFirestoreError } from '../lib/errors'
-import { formatMinutes } from '../lib/quantity'
+import { SCALE_PRESETS, formatMinutes, formatYield } from '../lib/quantity'
 
 function useToggleSet() {
   const [ids, setIds] = useState<Set<string>>(new Set())
@@ -45,12 +47,13 @@ export default function RecipePage() {
   const [doneSteps, toggleStep] = useToggleSet()
   const [showAddToList, setShowAddToList] = useState(false)
   const [showCopy, setShowCopy] = useState(false)
+  const [showMore, setShowMore] = useState(false)
   const [approving, setApproving] = useState(false)
 
   if (loading) {
     return (
       <div className="min-h-dvh">
-        <AppHeader back />
+        <AppHeader title={null} back />
         <p className="mt-16 text-center text-ink-faint">Loading…</p>
       </div>
     )
@@ -59,13 +62,13 @@ export default function RecipePage() {
   if (error || !recipe) {
     return (
       <div className="min-h-dvh">
-        <AppHeader back />
+        <AppHeader title={null} back />
         <div className="mx-auto max-w-3xl space-y-3 px-4 py-16 text-center">
-          <p className="font-serif text-xl">
+          <p className="font-serif text-xl font-semibold">
             {error ? 'Could not open that recipe' : 'Recipe not found'}
           </p>
           {error && <p className="text-sm text-ink-soft">{error}</p>}
-          <Link to="/" className="inline-block text-accent underline">
+          <Link to="/" className="inline-block py-2.5 font-semibold text-accent underline underline-offset-2">
             Back to all recipes
           </Link>
         </div>
@@ -78,7 +81,7 @@ export default function RecipePage() {
     ['Prep', recipe.times.prepMin],
     ['Cook', recipe.times.cookMin],
     ['Total', recipe.times.totalMin],
-  ] as const
+  ].filter((time): time is [string, number] => time[1] !== null)
 
   const attribution = [recipe.source.author, recipe.source.name, recipe.source.book]
     .filter(Boolean)
@@ -121,14 +124,64 @@ export default function RecipePage() {
     }
   }
 
+  // Everything that isn't cooking or shopping. Editing and deleting are the
+  // members'; copying makes an independent copy in a kitchen you're a member
+  // of, so guests can save a recipe into their own.
+  const actions: MenuAction[] = [
+    ...(dish
+      ? [{
+          label: 'Start cooking over',
+          detail: 'Back to step 1, with its timers cleared',
+          onSelect: () => {
+            removeDish(recipe.slug)
+            goTo(`/r/${recipe.slug}/cook?x=${scale}`)
+          },
+        }]
+      : []),
+    ...(isMember ? [{ label: 'Edit recipe', onSelect: () => goTo(`/r/${recipe.slug}/edit`) }] : []),
+    { label: 'Copy to another kitchen', onSelect: () => setShowCopy(true) },
+    ...(isMember ? [{ label: 'Delete recipe', onSelect: () => void onDelete(), danger: true }] : []),
+  ]
+  const canCook = recipe.steps.length > 0
+
   return (
     <div className="min-h-dvh">
-      <AppHeader title={recipe.title} back cart />
+      <AppHeader
+        title={null}
+        back
+        before={
+          // Favorite is kitchen-wide: members toggle it, guests just see it
+          // when it's set. Not for an import awaiting review.
+          inReview ? null : isMember ? (
+            <button
+              type="button"
+              aria-pressed={recipe.favorite}
+              aria-label={recipe.favorite ? 'Remove from favorites' : 'Add to favorites'}
+              onClick={() => void setRecipeFavorite(recipe.slug, !recipe.favorite)}
+              className={`${HEADER_BUTTON} active:scale-90 ${recipe.favorite ? 'text-accent' : ''}`}
+            >
+              <HeartIcon filled={recipe.favorite} />
+            </button>
+          ) : recipe.favorite ? (
+            <span role="img" aria-label="Favorite" className="grid size-11 shrink-0 place-items-center text-accent">
+              <HeartIcon filled />
+            </span>
+          ) : null
+        }
+        after={
+          inReview ? null : (
+            <button type="button" onClick={() => setShowMore(true)} aria-label="More" aria-haspopup="dialog" className={HEADER_BUTTON}>
+              <MoreIcon />
+            </button>
+          )
+        }
+      />
+      {showMore && <MenuSheet title="More" actions={actions} onClose={() => setShowMore(false)} />}
 
-      <main className="pad-safe-bottom mx-auto max-w-3xl px-4 py-5">
+      <main className="mx-auto max-w-3xl px-4 pt-1">
         {inReview && (
-          <div role="note" className="mb-5 rounded-2xl border border-accent/40 bg-accent-soft p-4 text-sm">
-            <p className="font-medium text-ink">Awaiting review</p>
+          <div role="note" className="mb-5 rounded-xl bg-accent-soft p-4">
+            <p className="font-semibold">Awaiting review</p>
             <p className="mt-0.5 text-ink-soft">
               This is how it will look in your kitchen. Approve adds it there; Edit lets you fix anything first.
             </p>
@@ -142,7 +195,7 @@ export default function RecipePage() {
             <img
               src={photoSrc(recipe.cover.photo, coverUrls) ?? recipe.cover.thumb}
               alt=""
-              className="aspect-[3/2] w-full rounded-2xl border border-line object-cover"
+              className="aspect-[3/2] max-h-96 w-full rounded-xl object-cover"
             />
           </button>
         )}
@@ -153,146 +206,60 @@ export default function RecipePage() {
             onClose={() => setViewingCover(false)}
           />
         )}
-        <header className="space-y-3">
-          <div className="flex items-start gap-3">
-            <div className="min-w-0 flex-1">
-              <h1 className="font-serif text-3xl leading-tight tracking-tight">
-                {recipe.title}
-              </h1>
-              {recipe.subtitle && (
-                <p className="mt-1 text-ink-soft">{recipe.subtitle}</p>
-              )}
-            </div>
-            {/* Favorite ("pin") — kitchen-wide. Members toggle; guests just see
-                it when it's set. Not for an import awaiting review. */}
-            {inReview ? null : isMember ? (
-              <button
-                type="button"
-                aria-pressed={recipe.favorite}
-                aria-label={recipe.favorite ? 'Remove from favorites' : 'Add to favorites'}
-                onClick={() => void setRecipeFavorite(recipe.slug, !recipe.favorite)}
-                className={`-m-1 grid size-11 shrink-0 place-items-center rounded-full transition active:scale-90 ${
-                  recipe.favorite ? 'text-accent' : 'text-ink-faint'
-                }`}
-              >
-                <HeartIcon filled={recipe.favorite} className="size-7" />
-              </button>
-            ) : recipe.favorite ? (
-              <span aria-label="Favorite" className="grid size-11 shrink-0 place-items-center text-accent">
-                <HeartIcon filled className="size-7" />
-              </span>
-            ) : null}
-          </div>
+        <header>
+          <h1 className="text-balance font-serif text-[1.75rem] font-semibold leading-9">{recipe.title}</h1>
+          {recipe.subtitle && <p className="mt-1 text-ink-soft">{recipe.subtitle}</p>}
 
           {attribution && (
-            <p className="text-sm text-ink-faint">
+            <p className="mt-1 text-ink-soft">
               {recipe.source.url ? (
                 <a
                   href={recipe.source.url}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="underline decoration-line underline-offset-2"
+                  className="-my-1.5 inline-block py-2.5 text-accent underline underline-offset-2"
                 >
                   {attribution}
                 </a>
               ) : (
                 attribution
               )}
-              {recipe.source.note && <span className="block italic">{recipe.source.note}</span>}
+              {recipe.source.note && <span className="block text-sm">{recipe.source.note}</span>}
             </p>
           )}
 
-          {times.some(([, value]) => value !== null) && (
-            <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-              {times.map(([label, value]) =>
-                value === null ? null : (
-                  <div key={label} className="flex gap-1.5">
-                    <dt className="text-ink-faint">{label}</dt>
-                    <dd className="font-medium">{formatMinutes(value)}</dd>
-                  </div>
-                ),
-              )}
+          {times.length > 0 && (
+            <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-2 border-y border-line py-3">
+              {times.map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-sm text-ink-soft">{label}</dt>
+                  <dd className="font-semibold">{formatMinutes(value)}</dd>
+                </div>
+              ))}
             </dl>
           )}
 
-          {/* Your ✓ and 1–10 score, and everyone else's here. Like the
-              favorite, it waits until an import is approved. */}
-          {!inReview && <MadeIt recipe={recipe} />}
+          {/* Your score, and everyone else's here. Like the favorite, it waits
+              until an import is approved. */}
+          {!inReview && <div className={times.length > 0 ? 'border-b border-line py-3' : 'mt-4 border-y border-line py-3'}><MadeIt recipe={recipe} /></div>}
         </header>
 
         {recipe.description && (
-          <p className="mt-5 text-pretty leading-relaxed text-ink-soft">
-            {recipe.description}
-          </p>
+          <p className="mt-5 text-pretty leading-relaxed text-ink-soft">{recipe.description}</p>
         )}
-
-        {/* Sticks just under the header (overlapping its 1px border), whatever
-            its height — see AppHeader's --app-header-h. */}
-        <div className="sticky top-[calc(var(--app-header-h,4rem)-1px)] z-10 -mx-4 mt-6 border-y border-line bg-paper px-4 py-3">
-          <ScaleControl scale={scale} onChange={setScale} recipeYield={recipe.yield} />
-        </div>
-
-        <div className="mt-6 space-y-3">
-          {recipe.steps.length > 0 &&
-            (dish ? (
-              <div className="space-y-2">
-                <Link
-                  to={`/r/${recipe.slug}/cook?x=${dish.scale}`}
-                  className="grid h-14 w-full place-items-center rounded-2xl bg-accent text-base font-semibold text-white transition active:scale-[0.99] dark:text-stone-900"
-                >
-                  Resume cooking →
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => {
-                    removeDish(recipe.slug)
-                    goTo(`/r/${recipe.slug}/cook?x=${scale}`)
-                  }}
-                  className="w-full text-center text-sm text-ink-faint underline underline-offset-2"
-                >
-                  Start over
-                </button>
-              </div>
-            ) : (
-              <Link
-                to={`/r/${recipe.slug}/cook?x=${scale}`}
-                className="grid h-14 w-full place-items-center rounded-2xl bg-accent text-base font-semibold text-white transition active:scale-[0.99] dark:text-stone-900"
-              >
-                Start cooking →
-              </Link>
-            ))}
-          {/* Grocery list and copying wait until it's approved. */}
-          {!inReview && <>
-          {/* Add-to-list works for guests too — it goes to one of THEIR own
-              kitchens (the sheet picks), never this shared list. */}
-          <button
-            type="button"
-            onClick={() => setShowAddToList(true)}
-            className="grid h-14 w-full place-items-center rounded-2xl border border-line text-base font-semibold text-ink-soft transition active:scale-[0.99]"
-          >
-            Add to grocery list
-          </button>
-
-          {/* Copying makes an independent copy in a kitchen you're a member of,
-              so guests can save a recipe into their own kitchen too. */}
-          <button
-            type="button"
-            onClick={() => setShowCopy(true)}
-            className="grid h-14 w-full place-items-center rounded-2xl border border-line text-base font-semibold text-ink-soft transition active:scale-[0.99]"
-          >
-            Copy to another kitchen
-          </button>
-          </>}
-        </div>
 
         {showAddToList && (
           <AddToListSheet recipe={recipe} scale={scale} onClose={() => setShowAddToList(false)} />
         )}
 
-        <section className="mt-6" aria-labelledby="ingredients-heading">
-          <h2 id="ingredients-heading" className="mb-2 font-serif text-xl tracking-tight">
-            Ingredients
-          </h2>
+        <section className="mt-7" aria-labelledby="ingredients-heading">
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <h2 id="ingredients-heading" className={HEADING}>Ingredients</h2>
+            <p className="text-ink-soft" aria-live="polite">{formatYield(recipe.yield, scale)}</p>
+          </div>
+          <div className="mb-5">
+            <ScaleControl scale={scale} onChange={setScale} />
+          </div>
           <IngredientList
             ingredients={recipe.ingredients}
             groups={recipe.groups}
@@ -302,10 +269,10 @@ export default function RecipePage() {
 
         {recipe.equipment.length > 0 && (
           <section className="mt-7" aria-labelledby="equipment-heading">
-            <h2 id="equipment-heading" className="mb-2 font-serif text-xl tracking-tight">
+            <h2 id="equipment-heading" className={`mb-3 ${HEADING}`}>
               Equipment
             </h2>
-            <ul className="list-disc space-y-2 pl-6 text-ink-soft marker:text-ink-faint">
+            <ul className="list-disc space-y-2 pl-6 marker:text-ink-faint">
               {recipe.equipment.map((item) => (
                 <li key={item} className="pl-1">
                   {item}
@@ -316,9 +283,13 @@ export default function RecipePage() {
         )}
 
         <section className="mt-7" aria-labelledby="steps-heading">
-          <h2 id="steps-heading" className="mb-3 font-serif text-xl tracking-tight">
-            Method
-          </h2>
+          <div className="mb-4 flex items-baseline justify-between gap-3">
+            <h2 id="steps-heading" className={HEADING}>Method</h2>
+            {/* The control is well above by now, so say it when it matters. */}
+            {scale !== 1 && (
+              <p className="text-ink-soft">Amounts are {SCALE_PRESETS.find(([value]) => value === scale)?.[1] ?? `${scale}×`}</p>
+            )}
+          </div>
           <StepList
             steps={recipe.steps}
             ingredients={recipe.ingredients}
@@ -331,12 +302,12 @@ export default function RecipePage() {
 
         {recipe.notes.length > 0 && (
           <section className="mt-7" aria-labelledby="notes-heading">
-            <h2 id="notes-heading" className="mb-2 font-serif text-xl tracking-tight">
+            <h2 id="notes-heading" className={`mb-3 ${HEADING}`}>
               Notes
             </h2>
-            <ul className="space-y-2 text-ink-soft">
+            <ul className="list-disc space-y-2 pl-6 marker:text-ink-faint">
               {recipe.notes.map((note) => (
-                <li key={note} className="border-l-2 border-line pl-3 leading-relaxed">
+                <li key={note} className="pl-1 leading-relaxed">
                   {note}
                 </li>
               ))}
@@ -344,64 +315,67 @@ export default function RecipePage() {
           </section>
         )}
 
-        {isMember && !inReview && (
-          <section className="mt-8 border-t border-line pt-5">
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-faint">
-              Manage
-            </h2>
-            <div className="flex flex-wrap gap-3">
-              <Link
-                to={`/r/${recipe.slug}/edit`}
-                className="min-h-11 grid place-items-center rounded-full border border-line px-4 text-sm text-ink-soft transition active:scale-[0.98]"
-              >
-                Edit recipe
-              </Link>
-              <button
-                type="button"
-                onClick={onDelete}
-                className="min-h-11 rounded-full border border-red-300 px-4 text-sm text-red-600 transition active:scale-[0.98] dark:border-red-900 dark:text-red-400"
-              >
-                Delete recipe
-              </button>
-            </div>
-          </section>
-        )}
-
         {showCopy && <CopyRecipeSheet recipe={recipe} onClose={() => setShowCopy(false)} />}
-        {/* Room to scroll the end of the recipe clear of the review bar. */}
-        {inReview && <div aria-hidden className="h-28" />}
+        {/* Room to scroll the end of the recipe clear of the bottom bar. */}
+        <div aria-hidden className="h-32" />
       </main>
 
-      {inReview && (
-        <div className="pad-safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper px-4 pt-3">
-          <div className="mx-auto flex max-w-3xl gap-2">
-            <button
-              type="button"
-              onClick={onDelete}
-              disabled={approving}
-              className="grid h-12 flex-1 place-items-center rounded-2xl border border-red-300 text-base font-semibold text-red-600 transition active:scale-[0.99] disabled:opacity-50 dark:border-red-900 dark:text-red-400"
-            >
-              Delete
-            </button>
-            <button
-              type="button"
-              onClick={() => goTo(fromReview ? `/review/${recipe.slug}/edit` : `/r/${recipe.slug}/edit`)}
-              disabled={approving}
-              className="grid h-12 flex-1 place-items-center rounded-2xl border border-line text-base font-semibold text-ink transition active:scale-[0.99] disabled:opacity-50"
-            >
-              Edit
-            </button>
-            <button
-              type="button"
-              onClick={() => void onApprove()}
-              disabled={approving}
-              className="grid h-12 flex-[1.4] place-items-center rounded-2xl bg-accent text-base font-semibold text-white transition active:scale-[0.99] disabled:opacity-60 dark:text-stone-900"
-            >
-              {approving ? 'Approving…' : 'Approve'}
-            </button>
-          </div>
-        </div>
+      {/* What people open a recipe to do, always in reach. Groceries works for
+          guests too: it goes to one of THEIR own kitchens (the sheet picks),
+          never this shared list. */}
+      {!inReview && (
+        <BottomBar>
+          <button type="button" onClick={() => setShowAddToList(true)} className={`${BAR_BUTTON} border border-edge bg-card`}>
+            Add to groceries
+          </button>
+          {canCook && (
+            <Link to={`/r/${recipe.slug}/cook?x=${dish ? dish.scale : scale}`} className={`${BAR_BUTTON} bg-accent text-white dark:text-stone-900`}>
+              {dish ? 'Resume cooking' : 'Start cooking'}
+            </Link>
+          )}
+        </BottomBar>
       )}
+
+      {inReview && (
+        <BottomBar>
+          <button
+            type="button"
+            onClick={onDelete}
+            disabled={approving}
+            className={`${BAR_BUTTON} border border-edge bg-card text-red-600 dark:text-red-400`}
+          >
+            Delete
+          </button>
+          <button
+            type="button"
+            onClick={() => goTo(fromReview ? `/review/${recipe.slug}/edit` : `/r/${recipe.slug}/edit`)}
+            disabled={approving}
+            className={`${BAR_BUTTON} border border-edge bg-card`}
+          >
+            Edit
+          </button>
+          <button
+            type="button"
+            onClick={() => void onApprove()}
+            disabled={approving}
+            className={`${BAR_BUTTON} flex-[1.4] bg-accent text-white dark:text-stone-900`}
+          >
+            {approving ? 'Approving…' : 'Approve'}
+          </button>
+        </BottomBar>
+      )}
+    </div>
+  )
+}
+
+const HEADING = 'font-serif text-[1.375rem] font-semibold leading-7'
+const BAR_BUTTON = 'grid h-14 flex-1 place-items-center rounded-xl text-center font-semibold transition active:scale-[0.99] disabled:opacity-60'
+
+/** The buttons pinned under a recipe, within thumb's reach. */
+function BottomBar({ children }: { children: ReactNode }) {
+  return (
+    <div className="pad-safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-line bg-paper pt-3">
+      <div className="mx-auto mb-1 flex max-w-3xl gap-3 px-4">{children}</div>
     </div>
   )
 }

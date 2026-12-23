@@ -1,4 +1,4 @@
-import type { Ingredient, Times } from './types'
+import type { Ingredient, RecipeYield, Temperature, Times } from './types'
 import { convert, getUnit, normalizeUnit, pluralizeWord, unitLabel } from './units'
 
 /**
@@ -282,6 +282,37 @@ export function effectiveTotalMinutes(times: Times): number | null {
 }
 
 /** Scale factors offered in the UI, as [factor, label]. */
+/** "Serves 4–6", or "Makes 24 cookies" when it isn't counted in servings. */
+export function formatYield(recipeYield: RecipeYield, scale: number): string {
+  const amount = [recipeYield.amount, recipeYield.amountMax]
+    .filter((n): n is number => n !== null)
+    .map((n) => formatQuantity(n * scale, null))
+    .join('–')
+  return /^(servings?|people|persons?)$/i.test(recipeYield.unit.trim())
+    ? `Serves ${amount}`
+    : `Makes ${amount} ${recipeYield.unit}`
+}
+
+/** "425°F oven", "165°F internal" — the number plus where to measure it. */
+export function formatTemperature({ value, unit, mode }: Temperature): string {
+  return `${value}°${unit}${mode === 'other' ? '' : ` ${mode}`}`
+}
+
+/** A timer's length in words: "4 minutes", "1 min 30 sec", "2 hr 30 min". */
+export function formatDuration(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds))
+  const parts: Array<[number, string, string]> = [
+    [Math.floor(total / 3600), 'hour', 'hr'],
+    [Math.floor((total % 3600) / 60), 'minute', 'min'],
+    [total % 60, 'second', 'sec'],
+  ]
+  const shown = parts.filter(([n]) => n > 0)
+  if (shown.length === 0) return '0 seconds'
+  // One part reads as a word; two or three are abbreviated to stay short.
+  if (shown.length === 1) return `${shown[0][0]} ${shown[0][1]}${shown[0][0] === 1 ? '' : 's'}`
+  return shown.map(([n, , short]) => `${n} ${short}`).join(' ')
+}
+
 export const SCALE_PRESETS: Array<[number, string]> = [
   [0.5, '½×'],
   [1, '1×'],
@@ -488,20 +519,7 @@ function namesItem(after: string, item: string): number {
  * if the recipe says so.
  */
 export function ingredientsAtStep(text: string, used: Ingredient[]): Ingredient[] {
-  const parts = new Map<string, Extract<StepSegment, { type: 'quantity' }>[]>()
-  const segments = parseStepText(text)
-  segments.forEach((segment, i) => {
-    const after = segments[i + 1]
-    if (segment.type !== 'quantity' || after?.type !== 'text') return
-    const matches = used
-      .map((ingredient) => ({ id: ingredient.id, words: namesItem(after.value, ingredient.item) }))
-      .filter((m) => m.words > 0)
-      .sort((a, b) => b.words - a.words)
-    // "the oil", with two oils in the step, could be either.
-    if (matches.length === 0 || matches[0].words === matches[1]?.words) return
-    parts.set(matches[0].id, [...(parts.get(matches[0].id) ?? []), segment])
-  })
-
+  const parts = statedAmounts(text, used)
   return used.map((ingredient) => {
     if (ingredient.quantity === null) return ingredient
     const [part, second] = parts.get(ingredient.id) ?? []
@@ -518,4 +536,31 @@ export function ingredientsAtStep(text: string, used: Ingredient[]): Ingredient[
     }
     return ingredient
   })
+}
+
+/**
+ * The ones whose amount the step's text leaves out — "Drizzle with olive oil".
+ * An amount the text already gives needs no second mention under it.
+ */
+export function unstatedIngredients(text: string, used: Ingredient[]): Ingredient[] {
+  const stated = statedAmounts(text, used)
+  return used.filter((ingredient) => ingredient.quantity !== null && !stated.has(ingredient.id))
+}
+
+/** The {{ }} amounts a step's text plainly attaches to each ingredient, by id. */
+function statedAmounts(text: string, used: Ingredient[]) {
+  const parts = new Map<string, Extract<StepSegment, { type: 'quantity' }>[]>()
+  const segments = parseStepText(text)
+  segments.forEach((segment, i) => {
+    const after = segments[i + 1]
+    if (segment.type !== 'quantity' || after?.type !== 'text') return
+    const matches = used
+      .map((ingredient) => ({ id: ingredient.id, words: namesItem(after.value, ingredient.item) }))
+      .filter((m) => m.words > 0)
+      .sort((a, b) => b.words - a.words)
+    // "the oil", with two oils in the step, could be either.
+    if (matches.length === 0 || matches[0].words === matches[1]?.words) return
+    parts.set(matches[0].id, [...(parts.get(matches[0].id) ?? []), segment])
+  })
+  return parts
 }

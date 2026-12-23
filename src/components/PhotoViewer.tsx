@@ -205,7 +205,7 @@ export function PhotoStrip({ srcs, className = '' }: { srcs: string[]; className
     <>
       {srcs.length === 1 ? (
         <button type="button" onClick={() => setOpen(0)} aria-label="View photo" className={`block w-full ${className}`}>
-          <img src={srcs[0]} alt="" loading="lazy" className="max-h-80 w-full rounded-2xl border border-line object-cover" />
+          <img src={srcs[0]} alt="" loading="lazy" className="max-h-80 w-full rounded-xl border border-line object-cover" />
         </button>
       ) : (
         <div className={`flex snap-x gap-3 overflow-x-auto ${className}`}>
@@ -221,7 +221,7 @@ export function PhotoStrip({ srcs, className = '' }: { srcs: string[]; className
                 src={src}
                 alt=""
                 loading="lazy"
-                className="h-48 w-auto max-w-[80vw] rounded-2xl border border-line object-cover"
+                className="h-48 w-auto max-w-[80vw] rounded-xl border border-line object-cover"
               />
             </button>
           ))}

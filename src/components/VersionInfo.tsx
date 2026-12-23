@@ -124,22 +124,22 @@ export default function VersionInfo() {
   }, [runCheck])
 
   return (
-    <section className="rounded-2xl border border-line bg-card p-4">
-      <h3 className="font-medium">Version</h3>
-      <p className="mt-1 font-mono text-sm text-ink-soft">
+    <section className="rounded-xl border border-line bg-card p-4">
+      <h3 className="font-semibold">Version</h3>
+      <p className="mt-1 text-sm text-ink-soft">
         v{__BUILD__.version} · {__BUILD__.commit}
       </p>
-      <p className="text-xs text-ink-faint">Built {formatBuildTime(__BUILD__.time)}</p>
+      <p className="text-sm text-ink-soft">Built {formatBuildTime(__BUILD__.time)}</p>
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        {check.status === 'checking' && <span className="text-sm text-ink-faint">Checking…</span>}
+        {check.status === 'checking' && <span className="text-ink-soft">Checking…</span>}
 
         {check.status === 'current' && (
-          <span className="text-sm text-check">✓ Up to date</span>
+          <span className="font-semibold text-check">Up to date</span>
         )}
 
         {check.status === 'offline' && (
-          <span className="text-sm text-ink-faint">Couldn’t check for updates</span>
+          <span className="text-ink-soft">Couldn’t check for updates</span>
         )}
 
         {check.status === 'update' && (
@@ -147,7 +147,7 @@ export default function VersionInfo() {
             type="button"
             onClick={applyUpdate}
             disabled={applying}
-            className="min-h-11 rounded-full bg-accent px-4 text-sm font-semibold text-white transition active:scale-[0.98] disabled:opacity-60 dark:text-stone-900"
+            className="min-h-11 rounded-xl bg-accent px-4 font-semibold text-white transition active:scale-[0.98] disabled:opacity-60 dark:text-stone-900"
           >
             {applying ? 'Downloading update…' : 'Update available — reload'}
           </button>
@@ -157,7 +157,7 @@ export default function VersionInfo() {
           <button
             type="button"
             onClick={runCheck}
-            className="text-sm text-accent underline underline-offset-2"
+            className="min-h-11 font-semibold text-accent underline underline-offset-2"
           >
             Check again
           </button>

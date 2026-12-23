@@ -35,10 +35,10 @@ export default function SignIn() {
     <div className="flex min-h-dvh flex-col items-center justify-center px-6">
       <div className="w-full max-w-sm">
         <div className="space-y-2 text-center">
-          <h1 className="font-serif text-4xl tracking-tight">Curated Kitchen</h1>
+          <h1 className="font-serif text-4xl font-semibold">Curated Kitchen</h1>
           <p className="text-balance text-sm text-ink-soft">
-            Recipes, a cooking companion, and the grocery list — shared with the
-            people you cook with.
+            Recipes, a cooking companion, and a grocery list, shared with
+            the people you cook with.
           </p>
         </div>
 
@@ -49,7 +49,7 @@ export default function SignIn() {
         */}
         <form onSubmit={onSubmit} className="mt-10 space-y-4">
           <div className="space-y-1.5">
-            <label htmlFor="email" className="block text-sm font-medium text-ink-soft">
+            <label htmlFor="email" className="block font-semibold">
               Email
             </label>
             <input
@@ -65,12 +65,12 @@ export default function SignIn() {
               spellCheck={false}
               required
               disabled={submitting}
-              className="min-h-12 w-full rounded-xl border border-line bg-card px-4 text-base outline-none focus:border-accent disabled:opacity-60"
+              className="min-h-12 w-full rounded-xl border border-edge bg-card px-4 text-base outline-none focus:border-accent disabled:opacity-60"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="password" className="block text-sm font-medium text-ink-soft">
+            <label htmlFor="password" className="block font-semibold">
               Password
             </label>
             <input
@@ -82,14 +82,14 @@ export default function SignIn() {
               required
               disabled={submitting}
               aria-describedby={error ? 'signin-error' : undefined}
-              className="min-h-12 w-full rounded-xl border border-line bg-card px-4 text-base outline-none focus:border-accent disabled:opacity-60"
+              className="min-h-12 w-full rounded-xl border border-edge bg-card px-4 text-base outline-none focus:border-accent disabled:opacity-60"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting || !email || !password}
-            className="min-h-12 w-full rounded-xl bg-accent text-base font-semibold text-white transition active:scale-[0.99] disabled:opacity-50 dark:text-stone-900"
+            className="min-h-14 w-full rounded-xl bg-accent font-semibold text-white transition active:scale-[0.99] disabled:opacity-50 dark:text-stone-900"
           >
             {submitting ? 'One moment…' : 'Sign in'}
           </button>
@@ -98,7 +98,7 @@ export default function SignIn() {
             type="button"
             onClick={() => void onForgot()}
             disabled={submitting}
-            className="min-h-11 w-full text-sm font-medium text-accent disabled:opacity-50"
+            className="min-h-11 w-full font-semibold text-accent underline underline-offset-2 disabled:opacity-50"
           >
             Forgot password?
           </button>

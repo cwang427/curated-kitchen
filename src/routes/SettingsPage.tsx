@@ -89,7 +89,6 @@ function KitchenSwitcher() {
     const role = owner ? 'you own' : k.memberUids.includes(user.uid) ? 'member' : 'guest'
     return `${parts.join(', ')} · ${role}`
   }
-  const isShared = (k: Household) => k.memberUids.length + k.friendUids.length > 1
 
   // The active kitchen is already in hand, so it's listed even before its own
   // read answers. Active first, then the rest by name.
@@ -101,7 +100,7 @@ function KitchenSwitcher() {
 
   return (
     <section>
-      <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-ink-faint">
+      <h3 className="mb-1 font-serif text-[1.375rem] font-semibold leading-7">
         Your kitchens
       </h3>
       <ul className="space-y-2">
@@ -113,21 +112,18 @@ function KitchenSwitcher() {
                 type="button"
                 onClick={() => switchTo(k.id)}
                 disabled={active || busy}
-                className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition active:scale-[0.99] ${
-                  active ? 'border-accent bg-accent-soft' : 'border-line bg-card'
+                className={`flex w-full items-center gap-3 rounded-xl border py-3 pl-4 pr-3 text-left transition active:scale-[0.99] ${
+                  active ? 'border-transparent bg-accent-soft' : 'border-edge bg-card'
                 }`}
               >
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2">
-                    <span className="truncate font-medium">{k.name}</span>
-                    <span className="shrink-0 rounded-full bg-paper px-2 py-0.5 text-xs text-ink-faint">
-                      {isShared(k) ? 'Shared' : 'Personal'}
-                    </span>
+                  <span className="block truncate font-semibold">{k.name}</span>
+                  <span className="block text-sm text-ink-soft">
+                    {sublabel(k)}
                   </span>
-                  <span className="mt-0.5 block text-xs text-ink-faint">{sublabel(k)}</span>
                 </span>
                 {active ? (
-                  <span className="shrink-0 text-sm font-semibold text-accent">Active</span>
+                  <span className="shrink-0 text-sm font-semibold">Active</span>
                 ) : (
                   <svg viewBox="0 0 24 24" className="size-5 shrink-0 text-ink-faint" fill="none" aria-hidden="true">
                     <path d="M9 5l7 7-7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -138,7 +134,7 @@ function KitchenSwitcher() {
           )
         })}
         {stillLoading > 0 && (
-          <li className="rounded-2xl border border-dashed border-line p-3 text-sm text-ink-faint" role="status">
+          <li className="rounded-xl border border-dashed border-line p-3 text-sm text-ink-faint" role="status">
             {stillLoading === 1 ? 'Loading 1 more kitchen…' : `Loading ${stillLoading} more kitchens…`}
           </li>
         )}
@@ -154,13 +150,13 @@ function KitchenSwitcher() {
             aria-label="New kitchen name"
             maxLength={60}
             autoCapitalize="words"
-            className="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-card px-3 text-base outline-none focus:border-accent"
+            className="min-h-11 min-w-0 flex-1 rounded-xl border border-edge bg-card px-3 text-base outline-none focus:border-accent"
           />
           <button
             type="button"
             onClick={create}
             disabled={!newName.trim() || busy}
-            className="min-h-11 shrink-0 rounded-full bg-accent px-4 text-sm font-semibold text-white transition active:scale-[0.98] disabled:opacity-50 dark:text-stone-900"
+            className="min-h-11 shrink-0 rounded-xl bg-accent px-4 font-semibold text-white transition active:scale-[0.98] disabled:opacity-50 dark:text-stone-900"
           >
             {busy ? 'Creating…' : 'Create'}
           </button>
@@ -170,7 +166,7 @@ function KitchenSwitcher() {
               setCreating(false)
               setNewName('')
             }}
-            className="min-h-11 shrink-0 rounded-full border border-line px-3 text-sm text-ink-soft"
+            className="min-h-11 shrink-0 rounded-xl border border-edge px-3 font-semibold bg-card"
           >
             Cancel
           </button>
@@ -179,9 +175,9 @@ function KitchenSwitcher() {
         <button
           type="button"
           onClick={() => setCreating(true)}
-          className="mt-2 text-sm text-accent underline underline-offset-2"
+          className="mt-1 min-h-11 font-semibold text-accent underline underline-offset-2"
         >
-          ＋ New kitchen
+          New kitchen
         </button>
       )}
 
@@ -297,28 +293,22 @@ function PeopleList() {
     return (
       <li key={uid} className="py-2">
         <div className="flex items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-sm font-semibold text-accent">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft font-semibold text-accent">
             {name.slice(0, 1).toUpperCase()}
           </span>
           <span className="min-w-0 flex-1 truncate">{name}</span>
-          {badges.map((b) => (
-            <span key={b} className="shrink-0 rounded-full bg-paper px-2 py-0.5 text-xs text-ink-faint">
-              {b}
-            </span>
-          ))}
+          {badges.length > 0 && <span className="shrink-0 text-sm text-ink-soft">{badges.join(', ')}</span>}
         </div>
         {actions.length > 0 && (
-          <div className="mt-1.5 flex flex-wrap gap-2 pl-12">
+          <div className="mt-1 flex flex-wrap gap-2 pl-12">
             {actions.map((action) => (
               <button
                 key={action.label}
                 type="button"
                 disabled={busyUid === uid}
                 onClick={() => perform(uid, action)}
-                className={`min-h-9 rounded-full border px-3 text-xs font-medium transition active:scale-[0.98] disabled:opacity-50 ${
-                  action.danger
-                    ? 'border-red-300 text-red-600 dark:border-red-900 dark:text-red-400'
-                    : 'border-line text-ink-soft'
+                className={`min-h-11 rounded-xl border border-edge bg-card px-4 font-semibold transition active:scale-[0.98] disabled:opacity-50 ${
+                  action.danger ? 'text-red-600 dark:text-red-400' : ''
                 }`}
               >
                 {action.label}
@@ -332,7 +322,7 @@ function PeopleList() {
 
   return (
     <section>
-      <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-ink-faint">
+      <h3 className="mb-1 font-serif text-[1.375rem] font-semibold leading-7">
         In this kitchen
       </h3>
       <ul className="divide-y divide-line">
@@ -345,7 +335,7 @@ function PeopleList() {
         </p>
       )}
       {youAreMember && !youAreOwner && (
-        <p className="mt-2 text-xs text-ink-faint">
+        <p className="mt-2 text-sm text-ink-soft">
           Only the kitchen’s owner can remove or change members. You can manage guests.
         </p>
       )}
@@ -440,8 +430,8 @@ function InvitePanel({ role }: { role: HouseholdRole }) {
   const label = role === 'friend' ? 'guest' : 'member'
 
   return (
-    <div className="rounded-2xl border border-line bg-card p-4">
-      <h3 className="font-medium">Invite a {label}</h3>
+    <div className="rounded-xl border border-line bg-card p-4">
+      <h3 className="font-semibold">Invite a {label}</h3>
       <p className="mt-1 text-sm text-ink-soft">
         {role === 'member'
           ? 'A member shares everything in this kitchen — recipes and the grocery list. You can add as many as you like.'
@@ -453,33 +443,33 @@ function InvitePanel({ role }: { role: HouseholdRole }) {
           type="button"
           onClick={generate}
           disabled={busy}
-          className="mt-3 min-h-11 rounded-full bg-accent px-4 text-sm font-semibold text-white transition active:scale-[0.98] disabled:opacity-50 dark:text-stone-900"
+          className="mt-3 min-h-11 rounded-xl bg-accent px-4 font-semibold text-white transition active:scale-[0.98] disabled:opacity-50 dark:text-stone-900"
         >
           {busy ? 'Creating…' : `Create ${label} invite`}
         </button>
       ) : (
         <div className="mt-3 space-y-2">
-          <p className="break-all rounded-lg bg-paper px-3 py-2 font-mono text-xs text-ink-soft">
+          <p className="break-all rounded-xl bg-paper px-3 py-2 text-sm text-ink-soft">
             {link}
           </p>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => link && copy(link)}
-              className="min-h-11 rounded-full bg-accent px-4 text-sm font-semibold text-white transition active:scale-[0.98] dark:text-stone-900"
+              className="min-h-11 rounded-xl bg-accent px-4 font-semibold text-white transition active:scale-[0.98] dark:text-stone-900"
             >
-              {copied ? 'Copied ✓' : 'Copy link'}
+              {copied ? 'Copied' : 'Copy link'}
             </button>
             <button
               type="button"
               onClick={revoke}
               disabled={busy}
-              className="min-h-11 rounded-full border border-line px-4 text-sm text-ink-soft transition active:scale-[0.98] disabled:opacity-50"
+              className="min-h-11 rounded-xl border border-edge px-4 transition active:scale-[0.98] disabled:opacity-50 font-semibold bg-card"
             >
               Revoke
             </button>
           </div>
-          <p className="text-xs text-ink-faint">
+          <p className="text-sm text-ink-soft">
             Send this link to the person you’re inviting. Anyone with it can join
             as a {label} until you revoke it.
           </p>
@@ -530,8 +520,8 @@ function KitchenNameEditor() {
   }
 
   return (
-    <section className="rounded-2xl border border-line bg-card p-4">
-      <h3 className="font-medium">Kitchen name</h3>
+    <section className="rounded-xl border border-line bg-card p-4">
+      <h3 className="font-semibold">Kitchen name</h3>
       <p className="mt-1 text-sm text-ink-soft">Everyone in the kitchen sees this.</p>
       <div className="mt-3 flex gap-2">
         <input
@@ -541,15 +531,15 @@ function KitchenNameEditor() {
           maxLength={60}
           autoCapitalize="words"
           aria-label="Kitchen name"
-          className="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-paper px-3 text-base outline-none focus:border-accent"
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-edge bg-paper px-3 text-base outline-none focus:border-accent"
         />
         <button
           type="button"
           onClick={save}
           disabled={!dirty || busy}
-          className="min-h-11 shrink-0 rounded-full bg-accent px-4 text-sm font-semibold text-white transition active:scale-[0.98] disabled:opacity-50 dark:text-stone-900"
+          className="min-h-11 shrink-0 rounded-xl bg-accent px-4 font-semibold text-white transition active:scale-[0.98] disabled:opacity-50 dark:text-stone-900"
         >
-          {busy ? 'Saving…' : saved ? 'Saved ✓' : 'Save'}
+          {busy ? 'Saving…' : saved ? 'Saved' : 'Save'}
         </button>
       </div>
       {error && (
@@ -597,8 +587,8 @@ function NameEditor() {
   }
 
   return (
-    <section className="rounded-2xl border border-line bg-card p-4">
-      <h3 className="font-medium">Your name</h3>
+    <section className="rounded-xl border border-line bg-card p-4">
+      <h3 className="font-semibold">Your name</h3>
       <p className="mt-1 text-sm text-ink-soft">
         What the people in your kitchen see on recipes and the member list.
       </p>
@@ -610,15 +600,15 @@ function NameEditor() {
           maxLength={40}
           autoCapitalize="words"
           aria-label="Your name"
-          className="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-paper px-3 text-base outline-none focus:border-accent"
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-edge bg-paper px-3 text-base outline-none focus:border-accent"
         />
         <button
           type="button"
           onClick={save}
           disabled={!dirty || busy}
-          className="min-h-11 shrink-0 rounded-full bg-accent px-4 text-sm font-semibold text-white transition active:scale-[0.98] disabled:opacity-50 dark:text-stone-900"
+          className="min-h-11 shrink-0 rounded-xl bg-accent px-4 font-semibold text-white transition active:scale-[0.98] disabled:opacity-50 dark:text-stone-900"
         >
-          {busy ? 'Saving…' : saved ? 'Saved ✓' : 'Save'}
+          {busy ? 'Saving…' : saved ? 'Saved' : 'Save'}
         </button>
       </div>
       {error && (
@@ -642,21 +632,21 @@ function RatingSettings() {
     ['kitchen', 'Kitchen average'],
   ]
   return (
-    <section className="rounded-2xl border border-line bg-card p-4">
-      <h3 className="font-medium">Ratings</h3>
+    <section className="rounded-xl border border-line bg-card p-4">
+      <h3 className="font-semibold">Ratings</h3>
       <p className="mt-1 text-sm text-ink-soft">
         When a recipe has your score and the kitchen’s average, which one counts — on recipe cards and for
         Top rated ({TOP_RATED_MIN}/{RATING_MAX} and up). A recipe with only one uses that one.
       </p>
-      <div role="group" aria-label="Score to use" className="mt-3 grid grid-cols-2 gap-1 rounded-full border border-line p-1">
+      <div role="group" aria-label="Score to use" className="mt-3 grid grid-cols-2 divide-x divide-edge overflow-clip rounded-xl border border-edge">
         {options.map(([value, label]) => (
           <button
             key={value}
             type="button"
             aria-pressed={prefer === value}
             onClick={() => setScorePreference(value)}
-            className={`min-h-10 rounded-full px-3 text-sm transition ${
-              prefer === value ? 'bg-accent font-semibold text-white dark:text-stone-900' : 'text-ink-soft'
+            className={`min-h-12 px-3 font-semibold transition ${
+              prefer === value ? 'bg-accent text-white dark:text-stone-900' : 'active:bg-accent-soft'
             }`}
           >
             {label}
@@ -685,37 +675,37 @@ function NotificationSettings() {
       setBusy(false)
     }
   }
-  const button = 'min-h-11 rounded-full px-4 text-sm transition active:scale-[0.98] disabled:opacity-50'
+  const button = 'min-h-11 rounded-xl px-4 font-semibold transition active:scale-[0.98] disabled:opacity-50'
 
   return (
-    <section className="rounded-2xl border border-line bg-card p-4">
-      <h3 className="font-medium">Notifications on this phone</h3>
+    <section className="rounded-xl border border-line bg-card p-4">
+      <h3 className="font-semibold">Notifications on this phone</h3>
       <p className="mt-1 text-sm text-ink-soft">
         When an imported recipe is ready for review, and when a kitchen timer finishes — even with the app closed.
       </p>
       {state.support === 'needs-home-screen' ? (
         <p className="mt-3 text-sm text-ink-soft">
-          On iPhone they work in the Home Screen app: in Safari tap <span className="font-medium text-ink">Share › Add to Home Screen</span>, then
+          On iPhone they work in the Home Screen app: in Safari tap <span className="font-semibold text-ink">Share › Add to Home Screen</span>, then
           open Kitchen from your Home Screen and turn them on here.
         </p>
       ) : state.support === 'unsupported' ? (
         <p className="mt-3 text-sm text-ink-soft">This browser can’t show notifications.</p>
       ) : state.on ? (
         <>
-          <label className="mt-3 flex min-h-11 items-center gap-3 text-sm">
+          <label className="mt-3 flex min-h-11 items-center gap-3">
             <input
               type="checkbox"
               checked={timersNoteOn()}
               onChange={(e) => setTimersNote(e.target.checked)}
-              className="size-5 accent-[var(--color-accent)]"
+              className="size-6 shrink-0 accent-[var(--color-accent)]"
             />
             <span>Show running timers when I leave the app</span>
           </label>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" disabled={busy} onClick={() => void run(sendTestNotification, 'Sent — it should arrive in a moment.')} className={`${button} border border-line text-ink-soft`}>
+            <button type="button" disabled={busy} onClick={() => void run(sendTestNotification, 'Sent — it should arrive in a moment.')} className={`${button} border border-edge bg-card`}>
               Send a test
             </button>
-            <button type="button" disabled={busy} onClick={() => void run(disableNotifications, 'Turned off on this phone.')} className={`${button} border border-line text-ink-soft`}>
+            <button type="button" disabled={busy} onClick={() => void run(disableNotifications, 'Turned off on this phone.')} className={`${button} border border-edge bg-card`}>
               Turn off
             </button>
           </div>
@@ -725,7 +715,7 @@ function NotificationSettings() {
           type="button"
           disabled={busy}
           onClick={() => void run(enableNotifications, 'Turned on. Try “Send a test”.')}
-          className={`${button} mt-3 bg-accent font-semibold text-white dark:text-stone-900`}
+          className={`${button} mt-3 bg-accent text-white dark:text-stone-900`}
         >
           {busy ? 'Turning on…' : 'Turn on notifications'}
         </button>
@@ -749,23 +739,12 @@ export default function SettingsPage() {
   if (!user || !household) return null
 
   const youAreMember = household.memberUids.includes(user.uid)
-  const memberCount = household.memberUids.length
-  const friendCount = household.friendUids.length
 
   return (
     <div className="min-h-dvh">
       <AppHeader title="Settings" back />
 
       <main className="pad-safe-bottom mx-auto max-w-3xl space-y-6 px-4 py-5">
-        <section className="space-y-1">
-          <h2 className="font-serif text-xl tracking-tight">{household.name}</h2>
-          <p className="text-sm text-ink-soft">
-            {memberCount} {memberCount === 1 ? 'member' : 'members'}
-            {friendCount > 0 && `, ${friendCount} ${friendCount === 1 ? 'guest' : 'guests'}`}
-            {youAreMember ? '' : ' · you’re a guest here'}
-          </p>
-        </section>
-
         {/* Near the top so friends find it: a box to send feedback to the
             owner — or, for the owner, the inbox. */}
         <Feedback />
@@ -789,13 +768,13 @@ export default function SettingsPage() {
 
         <NotificationSettings />
 
-        <section className="rounded-2xl border border-line bg-card p-4">
-          <h3 className="font-medium">Signed in</h3>
+        <section className="rounded-xl border border-line bg-card p-4">
+          <h3 className="font-semibold">Signed in</h3>
           <p className="mt-1 text-sm text-ink-soft">{user.email}</p>
           <button
             type="button"
             onClick={signOut}
-            className="mt-3 min-h-11 rounded-full border border-line px-4 text-sm text-ink-soft transition active:scale-[0.98]"
+            className="mt-3 min-h-11 rounded-xl border border-edge px-4 transition active:scale-[0.98] font-semibold bg-card"
           >
             Sign out
           </button>

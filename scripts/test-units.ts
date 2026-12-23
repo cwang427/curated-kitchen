@@ -6,7 +6,7 @@
  *   npm run test:units
  */
 import { pluralizeWord, normalizeUnit, unitLabel } from '../src/lib/units'
-import { formatIngredient, formatStepQuantity, parseAmountToken, parseStepText } from '../src/lib/quantity'
+import { formatIngredient, formatStepQuantity, formatYield, formatDuration, parseAmountToken, parseStepText } from '../src/lib/quantity'
 import type { Ingredient } from '../src/lib/types'
 
 let passed = 0
@@ -74,6 +74,23 @@ const renderStep = (text: string, factor: number) =>
   parseStepText(text).map((s) => (s.type === 'text' ? s.value : formatStepQuantity(s, factor))).join('')
 eq('"{{1/2 oz}}" renders as ½ oz', renderStep('Sprinkle {{1/2 oz}} gelatin', 1), 'Sprinkle ½ oz gelatin')
 eq('…and scales', renderStep('Sprinkle {{1/2 oz}} gelatin', 2), 'Sprinkle 1 oz gelatin')
+
+console.log('\nhow much a recipe makes')
+const makes = (amount: number, amountMax: number | null, unit: string, scale = 1) => formatYield({ amount, amountMax, unit }, scale)
+eq('a range of servings', makes(4, 6, 'servings'), 'Serves 4–6')
+eq('…doubled', makes(4, 6, 'servings', 2), 'Serves 8–12')
+eq('one serving', makes(1, null, 'serving'), 'Serves 1')
+eq('people count as servings', makes(4, null, 'people'), 'Serves 4')
+eq('anything else says what it makes', makes(24, null, 'cookies'), 'Makes 24 cookies')
+eq('halved', makes(1, null, 'loaf', 0.5), 'Makes ½ loaf')
+
+console.log('\na timer’s length, in words')
+eq('minutes', formatDuration(240), '4 minutes')
+eq('one minute', formatDuration(60), '1 minute')
+eq('seconds', formatDuration(45), '45 seconds')
+eq('minutes and seconds keep both', formatDuration(90), '1 min 30 sec')
+eq('hours', formatDuration(3600), '1 hour')
+eq('hours and minutes', formatDuration(9000), '2 hr 30 min')
 
 console.log(`\n${passed} passed, ${failed} failed`)
 process.exit(failed > 0 ? 1 : 0)

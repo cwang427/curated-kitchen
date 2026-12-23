@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { markMade, setMyRating, takeRatePrompt, unmarkMade, useKitchenCooked, useMyCooked } from '../data/cooked'
 import { describeFirestoreError } from '../lib/errors'
 import { RATING_MAX, describeOthers, formatScore, kitchenScore, othersWhoMade } from '../lib/ratings'
 import type { Recipe } from '../lib/types'
 import CheckIcon from './CheckIcon'
+import Sheet from './Sheet'
 
 const SCORES = Array.from({ length: RATING_MAX }, (_, i) => i + 1)
 
@@ -35,38 +35,17 @@ export function RateSheet({ slug, title, onClose }: { slug: string; title: strin
     onClose()
   }
 
-  return createPortal(
-    <div className="fixed inset-0 z-30 flex flex-col justify-end bg-black/40" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="rate-heading"
-        className="pad-safe-bottom max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-paper"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="sticky top-0 flex items-center justify-between border-b border-line bg-paper px-4 py-3">
-          <h2 id="rate-heading" className="font-serif text-lg tracking-tight">How was it?</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="grid size-9 place-items-center rounded-full text-ink-soft transition active:bg-line"
-          >
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
-          </button>
-        </div>
-
+  return (
+    <Sheet title="How was it?" onClose={onClose}>
         <div className="mx-auto max-w-md space-y-4 px-4 py-4">
           <div>
-            <p className="font-medium">{title}</p>
+            <p className="font-semibold">{title}</p>
             {entry ? (
               <p className="mt-0.5 flex items-center gap-1 text-sm text-check">
                 <CheckIcon className="size-4" /> You made this
               </p>
             ) : (
-              <p className="mt-0.5 text-sm text-ink-soft">Pick a score — that marks it as made too.</p>
+              <p className="mt-0.5 text-sm text-ink-soft">Pick a score. That marks it as made, too.</p>
             )}
           </div>
 
@@ -82,7 +61,7 @@ export function RateSheet({ slug, title, onClose }: { slug: string; title: strin
                     aria-label={`${score} out of ${RATING_MAX}`}
                     onClick={() => pick(score)}
                     className={`h-14 rounded-xl text-lg font-semibold tabular-nums transition active:scale-95 ${
-                      lit ? 'bg-accent text-white dark:text-stone-900' : 'border border-line bg-card text-ink'
+                      lit ? 'bg-accent text-white dark:text-stone-900' : 'border border-edge bg-card'
                     }`}
                   >
                     {score}
@@ -90,7 +69,7 @@ export function RateSheet({ slug, title, onClose }: { slug: string; title: strin
                 )
               })}
             </div>
-            <div className="mt-1.5 flex justify-between text-xs text-ink-faint">
+            <div className="mt-1.5 flex justify-between text-sm text-ink-soft">
               <span>1 · not again</span>
               <span>{RATING_MAX} · loved it</span>
             </div>
@@ -103,16 +82,16 @@ export function RateSheet({ slug, title, onClose }: { slug: string; title: strin
               <button
                 type="button"
                 onClick={onClose}
-                className="grid h-14 w-full place-items-center rounded-2xl bg-accent text-base font-semibold text-white transition active:scale-[0.99] dark:text-stone-900"
+                className="grid h-14 w-full place-items-center rounded-xl bg-accent font-semibold text-white transition active:scale-[0.99] dark:text-stone-900"
               >
                 Done
               </button>
               <button
                 type="button"
                 onClick={remove}
-                className="min-h-11 w-full text-center text-sm text-ink-faint underline underline-offset-2"
+                className="min-h-11 w-full text-center text-ink-soft underline underline-offset-2"
               >
-                I haven’t made it — remove the ✓
+                I haven’t made this
               </button>
             </>
           ) : (
@@ -124,32 +103,29 @@ export function RateSheet({ slug, title, onClose }: { slug: string; title: strin
                   markMade(user.uid, slug).catch((cause) => alert(describeFirestoreError(cause, 'mark it as made')))
                   onClose()
                 }}
-                className="grid h-14 w-full place-items-center rounded-2xl border border-line text-base font-semibold text-ink-soft transition active:scale-[0.99]"
+                className="grid h-14 w-full place-items-center rounded-xl border border-edge bg-card font-semibold transition active:scale-[0.99]"
               >
                 Mark as made, no score
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-11 w-full text-center text-sm text-ink-faint underline underline-offset-2"
+                className="min-h-11 w-full text-center text-ink-soft underline underline-offset-2"
               >
                 Cancel
               </button>
             </>
           )}
         </div>
-      </div>
-    </div>,
-    document.body,
+    </Sheet>
   )
 }
 
 /**
- * Under a recipe's times: your ✓ and score ("You made it · 8/10", or
- * "Made it? Rate it") — said as yours, since in a shared kitchen a bare score
- * could be anyone's — then the kitchen's average and who else made it. Each
- * person has their own: a couple can disagree, and a guest can rate what they
- * cook from a kitchen they visit.
+ * Under a recipe's times: what you gave it, then the kitchen's average and who
+ * else made it, with the button that changes yours beside them. Each person has
+ * their own: a couple can disagree, and a guest can rate what they cook from a
+ * kitchen they visit.
  */
 export default function MadeIt({ recipe }: { recipe: Recipe }) {
   const { user, household } = useAuth()
@@ -171,39 +147,25 @@ export default function MadeIt({ recipe }: { recipe: Recipe }) {
   if (!user) return null
 
   return (
-    <div>
+    <div className="flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <p className="font-semibold">
+          {!entry ? 'Made it?' : entry.rating === null ? 'You made this' : `You gave it ${entry.rating}/${RATING_MAX}`}
+        </p>
+        {others.length > 0 && (
+          <p className="text-sm text-ink-soft">
+            {average !== null && `Kitchen average ${formatScore(average)}/${RATING_MAX} · `}
+            {describeOthers(others)}
+          </p>
+        )}
+      </div>
       <button
         type="button"
         onClick={() => setRating(true)}
-        className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition active:scale-[0.98] ${
-          entry ? 'border-check/40 bg-check/10 text-check' : 'border-line bg-card text-ink-soft'
-        }`}
+        className="min-h-11 shrink-0 rounded-xl border border-edge bg-card px-4 font-semibold transition active:scale-[0.98]"
       >
-        <CheckIcon className="size-4" />
-        {entry ? (
-          <span>
-            You made it{' · '}
-            {entry.rating !== null ? (
-              <span className="tabular-nums">{entry.rating}/{RATING_MAX}</span>
-            ) : (
-              'Rate it'
-            )}
-          </span>
-        ) : (
-          <span>Made it? Rate it</span>
-        )}
+        {entry?.rating != null ? 'Change score' : 'Rate it'}
       </button>
-      {others.length > 0 && (
-        <p className="mt-1.5 text-sm text-ink-faint">
-          {average !== null && (
-            <>
-              <span className="font-medium text-ink-soft">Kitchen average {formatScore(average)}/{RATING_MAX}</span>
-              {' · '}
-            </>
-          )}
-          {describeOthers(others)}
-        </p>
-      )}
       {rating && <RateSheet slug={recipe.slug} title={recipe.title} onClose={() => setRating(false)} />}
     </div>
   )

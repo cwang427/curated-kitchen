@@ -81,21 +81,22 @@ confusion:
   is wanted: reverse the direction — a scheduled Firestore→`recipes/*.json`
   snapshot that never overwrites live edits.) Editing a recipe in the app marks
   it `origin: 'app'`; deleting one is now permanent (nothing re-creates it).
-- **Recipe backup → automatic (owner-only).** `.github/workflows/backup-recipes.yml`
-  (`scripts/backup-recipes.ts`) is the safety net now that the app owns recipes:
-  it snapshots the `KITCHEN_HOUSEHOLD_ID` household's recipes from Firestore into
-  `backups/recipes/*.json` (weekly + manual) and commits them with `[skip ci]`.
-  Owner-only by construction — it runs in CI with the repo's service-account
-  secret, never in the app, so members can't reach it. It's **additive** (never
-  deletes, so an empty read can't wipe the archive; deleted recipes live on in
-  git history). Restore is manual, for disaster recovery:
-  `npm run backup:recipes -- --household=<id> --restore`. GitHub runs the
-  weekly `schedule` only from the default branch — the live branch is the
-  default, so it runs; run it by hand from the Actions tab any time. It reuses the existing
-  `FIREBASE_SERVICE_ACCOUNT` secret + `KITCHEN_HOUSEHOLD_ID` variable — no new
-  setup. **`KITCHEN_HOUSEHOLD_ID` also tells the app where friends' feedback
-  goes** (`deploy.yml` passes it to the build as `VITE_FEEDBACK_KITCHEN`; only
-  that kitchen's owner can read it) — change it and the inbox moves with it.
+- **Recipe backup → a separate PRIVATE repo, `cwang427/curated-kitchen-backup`**
+  (v0.59). It saves recipes **and their photos**, weekly and on demand, from every
+  kitchen the main kitchen's owner is a *member* of (the owner's choice: friends'
+  own kitchens stay theirs and aren't saved), and has a "Put a recipe back"
+  workflow. Its README has the one-time setup: its own `FIREBASE_SERVICE_ACCOUNT`
+  secret. Private because this repo is public. Additive: a recipe deleted in the
+  app stays saved. Its code reads the recipe shape directly (`cover.photo`,
+  `steps[].images`, the `photos` collection), so **change it too if where photos
+  are kept changes**; `npm test` there runs it against a pretend database.
+  - **The old backup here** (`.github/workflows/backup-recipes.yml` →
+    `backups/recipes/`, one kitchen, no photos, publicly readable) keeps running
+    only until the private one has had a green run; then delete the workflow,
+    `scripts/backup-recipes.ts`, its npm script, and `backups/`.
+  - **`KITCHEN_HOUSEHOLD_ID` also tells the app where friends' feedback goes**
+    (`deploy.yml` passes it to the build as `VITE_FEEDBACK_KITCHEN`; only that
+    kitchen's owner can read it), so it stays when the old backup goes.
 - **Recipe import Worker → MANUAL (Cloudflare, one-time).** The `worker/`
   Cloudflare Worker powers "Add a recipe" imports and has **two routes**:
   - **`/url` (FREE) — paste a link.** The app can't fetch another site directly
@@ -585,7 +586,7 @@ personal kitchen on first sign-in. A kitchen with only you reads as "Personal",
 otherwise "Shared" — a derived label, not a stored field. Switching just
 repoints `defaultHouseholdId`, and every screen re-subscribes to the active
 household, so no rules change was needed for it. The kitchen list (Settings, and
-the "which kitchen?" pickers in Copy and Add to grocery list) is **live
+the "which kitchen?" pickers in Copy and Add to groceries) is **live
 listeners** (`watchHouseholds`, v0.57.1), not one read per kitchen: a read made
 just after an iPhone web app comes back to the front often fails, and a kitchen
 the phone had no saved copy of was silently left out until Settings was
@@ -615,7 +616,8 @@ sign-up. **Forgot password?** on the sign-in screen (v0.58) emails Firebase's
 own reset link; it says "if that address has an account" either way, so nobody
 can probe for accounts, and it only helps if the account has a real address.
 What the screen says when Firebase refuses is `src/lib/authErrors.ts`
-(`npm run test:auth`) — never the word "Firebase" to a friend. `firebaseConfig.ts` is committed on purpose — those values aren't
+(everything else: `src/lib/errors.ts`; both in `npm run test:auth`) — never the word "Firebase", or any developer's
+word, to a friend. `firebaseConfig.ts` is committed on purpose — those values aren't
 secret; `firestore.rules` is the security boundary.
 
 ## Versioning
@@ -694,6 +696,22 @@ the deploy and leaves the previous version up.
 - Match the surrounding code's style; comments explain *why*, not *what*.
 - Keep touch targets generous and type large — this is used at arm's length
   with wet hands. Palette is CSS tokens on `:root` with a dark-mode block.
+- **The look ("Cookbook", v0.59)** is one small system; reuse it, don't invent:
+  - **Tokens** (`src/index.css`): `border-edge` for anything you can press or type
+    in, `border-line` only divides, `bg-accent-soft` for something live (a running
+    timer, the active kitchen), `text-ink-soft` for secondary text. Text is ≥4.5:1
+    in light and dark; nothing under 14px; body is 17px.
+  - **Buttons**: filled accent = the screen's one main action; outlined
+    (`border border-edge bg-card font-semibold`) = the others; underlined accent =
+    a quiet one. All `rounded-xl` and at least 44px (`min-h-11`); circles only for
+    icon buttons. Pills are gone: a label must never look like a button.
+  - **Headings** are the serif, in sentence case: no capitals, no counts, no small
+    label above. The serif is the phone's own (`ui-serif`), so there's no font to
+    download and it works offline.
+  - **Marks** are drawn icons (`src/components/Icons.tsx`), never emoji or typed
+    symbols (✕ ⏱ ＋ ↑), which look different on every phone.
+  - **Sheets** (`src/components/Sheet.tsx`): `Sheet` for a panel, `MenuSheet` for
+    a "More" list. Anything rare or destructive goes in More.
 - Keep anything that sits at the top edge **opaque** (no `bg-paper/90` +
   `backdrop-blur` on sticky headers), and put top-edge content under
   `.pad-safe-top`. iOS 26+ (much stronger in iOS 27) draws a "Liquid Glass"
@@ -733,11 +751,7 @@ the deploy and leaves the previous version up.
   wrapper a scroll box, and a sticky child then sticks to it instead of the
   screen — the kitchen's header scrolled away for exactly that reason (its
   pull-to-refresh wrapper). Use `overflow-clip`, which clips the same without
-  becoming a scroll box. The header publishes its real height as
-  `--app-header-h` (ResizeObserver; ~63px in a browser, ~150px as an installed
-  iPhone app with the edge clearance), and anything that sticks just below it
-  uses `top-[calc(var(--app-header-h,4rem)-1px)]` (the recipe page's scale
-  bar — a fixed `top-16` slid it under the taller iPhone header).
+  becoming a scroll box.
 - **No rubber-band bounce**: `overscroll-behavior-y: none` must be on `html` —
   iOS honours it only on the root and ignored the body's copy, so pulling past
   the bottom of a page bounced it and dragged the sticky header up off the
@@ -826,10 +840,8 @@ demands constant attention). `handsOff` rides through the editor draft
 (passthrough, `test:draft`-guarded) so an edit never drops it; a copy carries it
 like any step field. Later still: realistic per-step durations + suggesting which
 upcoming steps are safe to start.
-And an **owner-only recipe backup** (`.github/workflows/backup-recipes.yml` +
-`scripts/backup-recipes.ts`): a weekly/manual Firestore→`backups/recipes/*.json`
-snapshot committed to git, the safety net now that the app owns recipes (additive,
-disaster-recovery restore via `--restore`; see Deploy tracks).
+And an **owner-only recipe backup** (now the private `curated-kitchen-backup` repo;
+see Deploy tracks).
 And **per-step photos** (up to 3, `Step.images`): add them in the editor
 (`src/data/photos.ts` compresses in-browser → JPEG data URL → a document in the
 `photos` Firestore collection; `Step.images` holds the photo doc ids), shown in
@@ -853,12 +865,11 @@ rules as step photos — members write, members + guests read); `thumb` is the
 atop each tile (the cover is how people browse a kitchen and pick tonight's
 dinner) straight from the docs it already loads, so there's no photo-doc read
 per tile and nothing pops in while scrolling. Since v0.52 the kitchen is a
-**two-column grid** (`RecipeTile`; three columns on a tablet): photo (4:3),
-title (two lines), total time, and the heart on the photo's corner — about six
-recipes on screen mid-list instead of two. Servings, source and tags are on the
-recipe page (the chips filter by tag). A recipe without a cover gets a tinted
-tile with an icon for its kind of dish (`tileIcon`: the most specific tag —
-soup 🥣, pasta 🍝, … — else 🍽️), so the grid stays even. Covers from
+**two-column grid** (`RecipeTile`; three columns on a tablet): photo (3:2), title (up to two lines), total time and score, and the heart on the photo's corner — about six
+recipes on screen mid-list instead of two. A tile spans the grid row's own three
+lines (subgrid), so times line up across a row. Servings, source and tags are on the
+recipe page (the filter goes by tag). A recipe without a cover gets a tinted
+tile with a drawn bowl, so the grid stays even. Covers from
 before v0.41 carry a 240px square `thumb` (blurry at card size):
 `useCoverUpgrade` (kitchen list, members only) spots one
 (`isLegacyCoverThumb`), regenerates it from the full photo, and merge-writes
@@ -870,8 +881,17 @@ total, else prep + cook, else active) — "how long start to finish" is what you
 judge at a glance, and it's the same figure the ≤20/30/45/60-min filter uses
 (it used to show active time, so a 50-min roast read "15 min"). Copies duplicate the cover's photo doc like step photos; removing a
 cover drops the reference only. No `firestore.rules` change (recipe fields
-aren't restricted). The recipe page's buttons are "Add to grocery list" and
-"Copy to another kitchen", one per row.
+aren't restricted). **The recipe page** (v0.59) pins its two
+main actions to the bottom, "Add to groceries" and "Start cooking" ("Resume
+cooking" mid-cook); its More menu holds Start cooking over, Edit, Copy to another
+kitchen and Delete. The amounts control (½× to 3×) sits above the ingredients and
+no longer sticks; when it isn't 1×, Method says "Amounts are 2×". There's no cart
+icon there: beside "Add to groceries" nobody could tell the two apart. In **cook
+mode** Cook together and End cooking are in More, and a step's photos come after
+its checklist.
+**The kitchen's filters** (v0.59) are one **Filter** button (`FilterSheet`,
+`src/lib/kitchenFilters.ts`) instead of two rows of chips, which pushed recipes
+off the first screen; what's on shows as "Showing: Top rated, Mains · Clear".
 And a **photo viewer** (`src/components/PhotoViewer.tsx`): step photos show large
 on the recipe page and in cook mode (`PhotoStrip`: one photo full width, several
 in a swipeable row — its step column needs `min-w-0` or the row stretches the
@@ -940,7 +960,7 @@ imports (`sanitizeAiRecipe`; the Worker's schema also `enum`s the list and its
 prompt spells it out), a page's JSON-LD (`recipeFromJsonLd`), and editor saves
 (`draftToInput`). The editor's tags are a grouped picker (`TagPicker`) instead
 of free text; an older recipe's off-list tags are listed "removed when you
-save". Stored tags aren't migrated — the kitchen's chips (`collectTags`), tag
+save". Stored tags aren't migrated — the Filter sheet's tags (`collectTags`), tag
 filter (`useRecipeSearch`) and cards show the normalized form, so old recipes
 look clean at once and are cleaned in the data when next edited.
 A **meal plan** (recipes onto a rolling week's days → "add the week to
@@ -970,8 +990,7 @@ mounted in `App`: yours (`watchMyCooked` / `useMyCooked`) and everyone else's
 in the active kitchen, members and guests (`watchKitchenCooked` /
 `useKitchenCooked`, one per person). **The kitchen tile shows one score, "★ 8/10"**
 (`recipeScore`), right-aligned on the time line so they line up down the grid
-(the ✓ badge for "you've made it" sits on the photo's top-left, the heart
-top-right). **One rule for the cards and the ★ Top rated filter** (v0.57), so a
+(a ✓ before it says you've made it, when the score isn't already yours; just "✓ Made" with no score). **One rule for the cards and the ★ Top rated filter** (v0.57), so a
 card in Top rated always shows the score that put it there: a recipe with both
 your score and the kitchen's average goes by the one **Settings › Ratings**
 chooses ("My score", the default, or "Kitchen average" — per phone,
@@ -979,25 +998,25 @@ chooses ("My score", the default, or "Kitchen average" — per phone,
 that one (so a recipe you made but never scored shows the kitchen's — before
 0.57 it showed none, when "✓ means the star is yours" was the rule); with
 neither, none. The star's **colour says whose**: amber yours, grey the
-kitchen's; "/10" stays so it plainly reads as a rating. (Tried and dropped at
+kitchen's; "/10" stays so it plainly reads as a rating. A first-time reader
+couldn't guess the colours or the ✓, so a key at
+the end of the list says what each means. (Tried and dropped at
 the owner's call: "You 8 · Kitchen 7.5" read as unintuitive; 👤/👥 icons by a
-number read as a head count.) **★ Top rated** is the first chip in the
-kitchen's time row (then a divider, then Any time / ≤20 min…): only recipes
-scoring **≥ 7/10** (`TOP_RATED_MIN`, `isTopRated` — compared as the card shows
+number read as a head count.) **Top rated** is the first choice in the
+Filter sheet: only recipes scoring **≥ 7/10** (`TOP_RATED_MIN`, `isTopRated` — compared as the card shows
 it, so a 6.96 average that reads "7/10" counts); unrated recipes are hidden
 while it's on; it combines with search, time and tags, and isn't remembered
 between visits (like the other filters). With nothing to show it explains
-"After you make a recipe, tap 'Made it? Rate it'…". **Kitchen** is `kitchenScore`: the average of everyone in the kitchen
+"After you make a recipe, tap Rate it on its page…". **Kitchen** is `kitchenScore`: the average of everyone in the kitchen
 who scored it, you included, shown only once someone *besides* you has (else
 it would just echo yours). **No dates are shown** — the owner found "made Nov
 4" an irrelevant detail, and odd for something made many times — though
 `madeAt` is still what a plain "made it" writes. The recipe
-page shows a pill under the times ("You made it · 8/10" / "Made it? Rate
-it") that opens **How was it?** (`RateSheet`: ten buttons in two rows of five,
+page shows a row under the times ("You gave it 8/10" / "Made it?") whose button opens **How was it?** (`RateSheet`: ten buttons in two rows of five,
 a tap saves, tapping the lit one clears it; "Mark as made, no score"; "I
 haven't made it — remove the ✓"), and under it "**Kitchen average 7.5/10** ·
 Jordan 7/10 · Sam made it" (`othersWhoMade` + `describeOthers`). Cook mode's
-**Finish ✓** on the last step
+**Finish** on the last step
 marks it made and asks the recipe page (where it goes back to) to open the
 sheet (`askToRate` / `takeRatePrompt`) — cook mode itself still leaves at once,
 because staying open after ending a cook-together session would put the dish
@@ -1080,9 +1099,10 @@ ingredient's amount into `text` and `brief` as a `{{ }}` token, the part this
 step uses for a divided one ("half the butter" → `{{4 tbsp}}`), keeping the
 source's wording otherwise; to-taste ingredients stay as written, a
 non-scaling amount stays plain text, and an unclear portion is left without
-an amount rather than guessed. A step's chip shows the ingredient's whole
-amount, so when **the recipe itself says "divided"** (`isDivided`: prep or
-note) the chip says "8 tbsp butter, divided". Since v0.58 both the chips and cook
+an amount rather than guessed. Under a step the recipe page lists only
+amounts **its text leaves out** (`unstatedIngredients`, v0.59: "Uses 8 tbsp
+butter, divided"). Each shows the ingredient's whole amount, so when **the recipe itself says "divided"** (`isDivided`: prep or
+note) it says "divided". Since v0.58 both that line and cook
 mode's checklist show **the part that step uses** when its text plainly says it
 (`ingredientsAtStep` in `src/lib/quantity.ts`: a `{{ }}` token directly followed
 by that ingredient's name, in a compatible unit, less than the whole) — "3 tbsp"

@@ -6,7 +6,7 @@
 export default function SetupNotice() {
   return (
     <div className="mx-auto max-w-lg px-6 py-16">
-      <h1 className="font-serif text-3xl tracking-tight">Curated Kitchen</h1>
+      <h1 className="font-serif text-3xl font-semibold">Curated Kitchen</h1>
       <p className="mt-2 text-ink-soft">
         Almost there — the app needs a Firebase project before it can sign you in.
       </p>
@@ -26,12 +26,12 @@ export default function SetupNotice() {
         </li>
         <li>
           <span className="font-semibold">2.</span> Build › Authentication › enable{' '}
-          <span className="font-medium">Email/Password</span>, then add your
+          <span className="font-semibold">Email/Password</span>, then add your
           accounts under the Users tab.
         </li>
         <li>
           <span className="font-semibold">3.</span> Build › Firestore Database › create one in{' '}
-          <span className="font-medium">production mode</span>.
+          <span className="font-semibold">production mode</span>.
         </li>
         <li>
           <span className="font-semibold">4.</span> Project settings › Your apps › Web (
@@ -40,7 +40,7 @@ export default function SetupNotice() {
         </li>
       </ol>
 
-      <p className="mt-8 border-l-2 border-line pl-3 text-sm text-ink-faint">
+      <p className="mt-8 text-sm text-ink-soft">
         Those values aren't secrets — they ship in the bundle either way. The
         Firestore rules are what protect your data.
       </p>

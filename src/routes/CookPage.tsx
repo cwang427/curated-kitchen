@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { Link, useAppNav } from '../components/nav'
 import { PhotoStrip } from '../components/PhotoViewer'
+import CheckIcon from '../components/CheckIcon'
+import { HEADER_BUTTON } from '../components/AppHeader'
+import { BowlIcon, ClockIcon, CloseIcon, MoreIcon, NextIcon, ThermometerIcon, TogetherIcon } from '../components/Icons'
+import { MenuSheet } from '../components/Sheet'
 import { useRecipe } from '../data/recipes'
 import { useAuth } from '../auth/AuthProvider'
 import {
@@ -16,7 +20,16 @@ import { askToRate, markMade } from '../data/cooked'
 import { photoSrc, usePhotoUrls } from '../data/photos'
 import { timerRangHere } from '../data/notifications'
 import { NotifyNudge } from '../components/ImportQueue'
-import { formatIngredient, formatStepQuantity, ingredientsAtStep, parseStepText, splitStepText } from '../lib/quantity'
+import {
+  SCALE_PRESETS,
+  formatDuration,
+  formatIngredient,
+  formatStepQuantity,
+  formatTemperature,
+  ingredientsAtStep,
+  parseStepText,
+  splitStepText,
+} from '../lib/quantity'
 import type { CookDish, CookSession, Ingredient, Step, SyncTimer } from '../lib/types'
 
 /* ---------------------------------------------------------------- *
@@ -74,9 +87,9 @@ function clock(seconds: number): string {
   return `${m}:${rem.toString().padStart(2, '0')}`
 }
 
-/** "2", "1.5", "0.5" — no trailing zeros, for the ×N scale badge. */
+/** "2×", "1½×" — as the recipe page's control says it. */
 function fmtScale(scale: number): string {
-  return String(Math.round(scale * 100) / 100)
+  return SCALE_PRESETS.find(([value]) => value === scale)?.[1] ?? `${Math.round(scale * 100) / 100}×`
 }
 
 /** A running timer that has reached its end time. */
@@ -169,48 +182,34 @@ function TimerTray({
       {timers.map((timer) => (
         <div
           key={timer.id}
-          className={`flex items-center gap-3 rounded-xl border px-3 py-2 ${
-            timer.done ? 'border-accent bg-accent-soft' : 'border-line bg-card'
-          } ${timer.done ? 'animate-pulse' : ''}`}
+          className={`flex items-center gap-1 rounded-xl bg-accent-soft py-2 pl-4 pr-2 ${timer.done ? 'animate-pulse' : ''}`}
         >
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm text-ink-soft">{timer.label}</p>
-            <p className="font-mono text-2xl tabular-nums">
-              {timer.done ? "Time's up" : clock(timer.remaining)}
-            </p>
+            <p className="text-2xl font-semibold tabular-nums">{timer.done ? 'Time’s up' : clock(timer.remaining)}</p>
           </div>
           {timer.done ? (
             <button
               type="button"
               onClick={() => onDismiss(timer.id)}
-              className="min-h-11 rounded-full bg-accent px-4 text-sm font-semibold text-white dark:text-stone-900"
+              className="h-12 rounded-xl bg-accent px-5 font-semibold text-white dark:text-stone-900"
             >
               Dismiss
             </button>
           ) : (
             <>
-              <button
-                type="button"
-                onClick={() => onReset(timer.id)}
-                aria-label="Reset timer"
-                className="grid size-11 place-items-center rounded-full border border-line text-ink-soft"
-              >
-                ↺
-              </button>
-              <button
-                type="button"
-                onClick={() => onDismiss(timer.id)}
-                aria-label="Remove timer"
-                className="grid size-11 place-items-center rounded-full border border-line text-ink-soft"
-              >
-                <svg viewBox="0 0 24 24" className="size-5" fill="none" aria-hidden="true">
-                  <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              <button type="button" onClick={() => onReset(timer.id)} aria-label="Reset timer" className={HEADER_BUTTON}>
+                <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M5 12a7 7 0 1 0 2.2-5.1M5 4.5V8h3.5" />
                 </svg>
+              </button>
+              <button type="button" onClick={() => onDismiss(timer.id)} aria-label="Remove timer" className={HEADER_BUTTON}>
+                <CloseIcon />
               </button>
               <button
                 type="button"
                 onClick={() => onToggle(timer.id)}
-                className="min-h-11 min-w-16 rounded-full bg-accent px-4 text-sm font-semibold text-white dark:text-stone-900"
+                className="ml-1 h-12 min-w-20 rounded-xl border border-edge bg-card px-4 font-semibold"
               >
                 {timer.endsAt ? 'Pause' : 'Start'}
               </button>
@@ -252,49 +251,30 @@ function stepIsHandsOff(step: Step): boolean {
 /**
  * "Meanwhile" band — a timer running for a step you've moved on from, so it stays
  * visible and one tap jumps you back. Tap anywhere to check on that step; when it
- * rings the band turns into a prominent "← Back to step N". This is the whole of
+ * rings the band turns into a prominent "Go to step N". This is the whole of
  * intra-recipe multitasking: focus stays on one step, background timers surface
  * here instead of being forgotten.
  */
 function MeanwhileBand({ timer, onJump }: { timer: AwayTimer; onJump: () => void }) {
   const n = timer.stepIndex + 1
-  if (timer.done) {
-    return (
-      <button
-        type="button"
-        onClick={onJump}
-        className="flex w-full animate-pulse items-center gap-3 rounded-xl border border-accent bg-accent-soft px-3 py-2 text-left"
-      >
-        <span className="size-2.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
-        <span className="min-w-0 flex-1">
-          <span className="block text-[10px] font-bold uppercase tracking-wide text-accent">
-            Time’s up · Step {n}
-          </span>
-          <span className="block truncate text-sm font-medium">{timer.blurb}</span>
-        </span>
-        <span className="shrink-0 rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-white dark:text-stone-900">
-          ← Back to {n}
-        </span>
-      </button>
-    )
-  }
   return (
     <button
       type="button"
       onClick={onJump}
-      className="flex w-full items-center gap-3 rounded-xl border border-accent/40 bg-card px-3 py-2 text-left"
+      className={`flex min-h-14 w-full items-center gap-3 rounded-xl bg-accent-soft py-2 pl-4 pr-3 text-left ${timer.done ? 'animate-pulse' : ''}`}
     >
-      <span className="size-2.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
       <span className="min-w-0 flex-1">
-        <span className="block text-[10px] font-bold uppercase tracking-wide text-accent">
-          Meanwhile · Step {n}
-        </span>
+        <span className="block font-semibold">{timer.done ? `Time’s up for step ${n}` : `Meanwhile, step ${n}`}</span>
         <span className="block truncate text-sm text-ink-soft">{timer.blurb}</span>
       </span>
-      <span className="shrink-0 font-mono text-xl font-semibold tabular-nums">{clock(timer.remaining)}</span>
-      <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-accent" fill="none" aria-hidden="true">
-        <path d="M9 5l7 7-7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      {timer.done ? (
+        <span className="shrink-0 rounded-xl bg-accent px-4 py-2.5 font-semibold text-white dark:text-stone-900">Go to step {n}</span>
+      ) : (
+        <>
+          <span className="shrink-0 text-xl font-semibold tabular-nums">{clock(timer.remaining)}</span>
+          <NextIcon className="size-5" />
+        </>
+      )}
     </button>
   )
 }
@@ -327,6 +307,7 @@ export default function CookPage() {
   const [now, setNow] = useState(() => Date.now())
   const { unlock, ring } = useAlarm()
   useWakeLock()
+  const [showMore, setShowMore] = useState(false)
   const rungRef = useRef<Set<string>>(new Set())
   // A solo cook is "active" once resumed or advanced past step 1. From then on
   // every step change is saved — including stepping back to step 1 — so resume
@@ -421,8 +402,8 @@ export default function CookPage() {
     return (
       <div className="grid min-h-dvh place-items-center px-6 text-center">
         <div className="space-y-3">
-          <p className="font-serif text-xl">Recipe not found</p>
-          <Link to="/" className="text-accent underline">
+          <p className="font-serif text-xl font-semibold">Recipe not found</p>
+          <Link to="/" className="inline-block py-2.5 font-semibold text-accent underline underline-offset-2">
             Back to recipes
           </Link>
         </div>
@@ -574,121 +555,91 @@ export default function CookPage() {
   // Other dishes cooking on this device right now — a jump to the timeline.
   const otherCount = board.dishes.filter((d) => d.slug !== recipe.slug).length
 
+  const actions = [
+    ...(canSync
+      ? [{ label: 'Cook together', detail: 'Both phones follow the same step and timers', onSelect: startSync }]
+      : []),
+    // End the cook from any step, without walking to Finish.
+    { label: 'End cooking', detail: 'Clears your place and timers, without marking it made', onSelect: finish },
+  ]
+
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
-      {/* Top: exit + progress + timer tray */}
-      <div className="pad-safe-top sticky top-0 z-10 space-y-3 border-b border-line bg-paper px-4 pb-3">
-        <div className="mx-auto flex max-w-2xl items-center gap-3">
-          <button
-            type="button"
-            onClick={goUp}
-            aria-label="Exit cook mode"
-            className="grid size-10 shrink-0 place-items-center rounded-full text-ink-soft transition active:bg-line"
-          >
-            <svg viewBox="0 0 24 24" className="size-6" fill="none" aria-hidden="true">
-              <path
-                d="M6 6l12 12M18 6L6 18"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            </svg>
+      {/* Top: exit + progress + timers */}
+      <div className="pad-safe-top sticky top-0 z-10 bg-paper pb-1">
+        <div className="mx-auto flex max-w-2xl items-center gap-1 px-2">
+          <button type="button" onClick={goUp} aria-label="Exit cook mode" className={HEADER_BUTTON}>
+            <CloseIcon />
           </button>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{recipe.title}</p>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line">
-              <div
-                className="h-full rounded-full bg-accent transition-all"
-                style={{ width: `${((index + 1) / steps.length) * 100}%` }}
-              />
-            </div>
+          <div className="min-w-0 flex-1 pr-2">
+            <h1 className="truncate font-semibold">{recipe.title}</h1>
+            <p className="text-sm tabular-nums text-ink-soft">
+              Step {index + 1} of {steps.length}
+              {scale !== 1 && ` · amounts are ${fmtScale(scale)}`}
+            </p>
           </div>
-          {scale !== 1 && (
-            <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold tabular-nums text-accent">
-              ×{fmtScale(scale)}
-            </span>
+          {!synced && (
+            <button type="button" onClick={() => setShowMore(true)} aria-label="More" aria-haspopup="dialog" className={HEADER_BUTTON}>
+              <MoreIcon />
+            </button>
           )}
-          <span className="shrink-0 text-sm tabular-nums text-ink-faint">
-            {index + 1}/{steps.length}
-          </span>
         </div>
+        {showMore && <MenuSheet title="More" actions={actions} onClose={() => setShowMore(false)} />}
+        <div className="mx-auto max-w-2xl space-y-2 px-4 pt-2">
+          <div
+            role="progressbar"
+            aria-label="Steps done"
+            aria-valuemin={1}
+            aria-valuemax={steps.length}
+            aria-valuenow={index + 1}
+            className="h-1 overflow-clip rounded-full bg-line"
+          >
+            <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${((index + 1) / steps.length) * 100}%` }} />
+          </div>
 
-        {/* Cook-together control */}
-        {synced ? (
-          <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 rounded-xl border border-accent bg-accent-soft px-3 py-1.5 text-sm text-accent">
-            <span className="flex min-w-0 items-center gap-1.5 truncate">
-              <span aria-hidden="true">⇄</span> Cooking together
-            </span>
-            <div className="flex shrink-0 items-center gap-3">
+          {synced && (
+            <div className="flex items-center gap-2 rounded-xl bg-accent-soft pl-4 pr-2">
+              <TogetherIcon className="size-5" />
+              <span className="min-w-0 flex-1 truncate font-semibold">Cooking together</span>
               {/* Stop syncing but keep cooking on this phone. */}
-              <button type="button" onClick={stopSync} className="underline underline-offset-2">
+              <button type="button" onClick={stopSync} className="min-h-12 px-2 text-accent underline underline-offset-2">
                 Cook solo
               </button>
               {/* Terminate for everyone and leave. */}
-              <button type="button" onClick={finish} className="font-semibold underline underline-offset-2">
+              <button type="button" onClick={finish} className="min-h-12 px-2 text-accent underline underline-offset-2">
                 End
               </button>
             </div>
-          </div>
-        ) : (
-          <div className="mx-auto flex max-w-2xl gap-2">
-            {canSync && (
-              <button
-                type="button"
-                onClick={startSync}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-line bg-card px-3 py-1.5 text-sm text-ink-soft transition active:bg-line"
-              >
-                <span aria-hidden="true">⇄</span> Cook together
-              </button>
-            )}
-            {/* End the cook from any step, without walking to Finish. */}
-            <button
-              type="button"
-              onClick={finish}
-              className={`${canSync ? 'shrink-0' : 'w-full'} rounded-xl border border-line bg-card px-4 py-1.5 text-sm text-ink-soft transition active:bg-line`}
-            >
-              End cooking
-            </button>
-          </div>
-        )}
+          )}
 
-        {otherCount > 0 && (
-          <div className="mx-auto max-w-2xl">
-            <Link
-              to="/cooking"
-              className="flex items-center justify-center gap-1.5 text-sm text-accent underline underline-offset-2"
-            >
-              <span aria-hidden="true">⧉</span> {otherCount} other {otherCount === 1 ? 'dish' : 'dishes'} cooking — timeline
+          {otherCount > 0 && (
+            <Link to="/cooking" className="flex min-h-11 items-center gap-2 rounded-xl bg-accent-soft pl-4 pr-3 font-semibold">
+              <BowlIcon className="size-5" />
+              <span className="flex-1">
+                {otherCount} other {otherCount === 1 ? 'dish' : 'dishes'} cooking
+              </span>
+              <NextIcon className="size-5" />
             </Link>
-          </div>
-        )}
+          )}
 
-        {awayTimers.length > 0 && (
-          <div className="mx-auto max-w-2xl space-y-2">
-            {awayTimers.map((t) => (
-              <MeanwhileBand key={t.id} timer={t} onJump={() => goToStep(t.stepIndex)} />
-            ))}
-          </div>
-        )}
+          {awayTimers.map((t) => (
+            <MeanwhileBand key={t.id} timer={t} onJump={() => goToStep(t.stepIndex)} />
+          ))}
 
-        {currentTimers.length > 0 && (
-          <div className="mx-auto max-w-2xl">
-            <TimerTray
-              timers={currentTimers}
-              onToggle={toggleTimer}
-              onReset={resetTimer}
-              onDismiss={dismissTimer}
-            />
-          </div>
-        )}
+          {/* Named without the recipe: that's in the header. */}
+          <TimerTray
+            timers={currentTimers.map((t) => ({ ...t, label: t.label.replace(` · ${recipe.title}`, '') }))}
+            onToggle={toggleTimer}
+            onReset={resetTimer}
+            onDismiss={dismissTimer}
+          />
+        </div>
       </div>
 
       {/* Middle: the current step */}
-      <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-6">
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-5">
         {step.group && (
-          <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-faint">
-            {step.group}
-          </p>
+          <h2 className="mb-3 font-semibold text-ink-soft">{step.group}</h2>
         )}
 
         {cookLines.length <= 1 ? (
@@ -711,71 +662,66 @@ export default function CookPage() {
           </ul>
         )}
 
-        <CookStepPhotos ids={step.images} />
+        {step.temperature && (
+          <p className="mt-6 flex items-center gap-2 text-lg font-semibold">
+            <ThermometerIcon className="size-6 text-accent" />
+            {formatTemperature(step.temperature)}
+          </p>
+        )}
+
+        {/* Once started, a timer lives at the top, in view from every step. */}
+        {step.timers
+          .filter((timer) => !currentTimers.some((t) => t.source === `${step.id}:${timer.label}` && !t.done))
+          .map((timer) => (
+            <div key={timer.label} className="mt-5 flex items-center gap-3 rounded-xl bg-accent-soft py-2 pl-4 pr-2">
+              <ClockIcon className="size-6 text-accent" />
+              <p className="min-w-0 flex-1">
+                <span className="block text-lg font-semibold">{formatDuration(timer.seconds)}</span>
+                <span className="block text-sm text-ink-soft">{timer.label}</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => startTimer(timer.label, timer.seconds)}
+                className="h-14 shrink-0 rounded-xl border border-edge bg-card px-5 font-semibold transition active:scale-[0.98]"
+              >
+                Start timer
+              </button>
+            </div>
+          ))}
 
         {stepIngredients.length > 0 && (
-          <div className="mt-6">
-            <p className="mb-2 text-sm font-medium text-ink-faint">
-              What you need — tap as you go
-            </p>
-            <ul>
+          <section className="mt-7" aria-labelledby="needs-heading">
+            <h2 id="needs-heading" className="mb-1 font-semibold">What you need</h2>
+            <ul className="divide-y divide-line">
               {stepIngredients.map((ingredient) => {
                 const f = formatIngredient(ingredient, scale)
                 const key = `${step.id}:${ingredient.id}`
                 const done = prepped.has(key)
                 return (
                   <li key={ingredient.id}>
-                    <label className="flex min-h-12 cursor-pointer items-center gap-3">
+                    <label className="flex min-h-14 cursor-pointer items-center gap-4 py-2">
                       <input
                         type="checkbox"
                         checked={done}
                         onChange={() => togglePrepped(key)}
-                        className="size-6 shrink-0 accent-[var(--check)]"
+                        className="size-6.5 shrink-0 accent-[var(--check)]"
                       />
-                      <span className={`text-lg ${done ? 'text-ink-faint line-through' : ''}`}>
-                        <span className="font-medium tabular-nums">
+                      <span className={`text-[1.1875rem] leading-6 ${done ? 'text-ink-faint line-through' : ''}`}>
+                        <strong className="font-semibold tabular-nums">
                           {[f.quantity, f.unit].filter(Boolean).join(' ')}
-                        </span>{' '}
+                        </strong>{' '}
                         {f.item}
-                        {f.prep && (
-                          <span className={done ? '' : 'text-ink-soft'}>, {f.prep}</span>
-                        )}
+                        {f.prep && <span className={done ? '' : 'text-ink-soft'}>, {f.prep}</span>}
                       </span>
                     </label>
                   </li>
                 )
               })}
             </ul>
-          </div>
+          </section>
         )}
 
-        {step.temperature && (
-          <p className="mt-6 inline-block rounded-full border border-line px-4 py-2 text-lg">
-            🌡 {step.temperature.value}°{step.temperature.unit}
-            {step.temperature.mode !== 'other' && ` ${step.temperature.mode}`}
-          </p>
-        )}
-
-        {step.timers.length > 0 && (
-          <div className="mt-6 flex flex-wrap gap-2">
-            {step.timers.map((timer) => {
-              const running = displayTimers.some(
-                (t) => t.source === `${step.id}:${timer.label}` && !t.done,
-              )
-              return (
-                <button
-                  key={timer.label}
-                  type="button"
-                  onClick={() => startTimer(timer.label, timer.seconds)}
-                  disabled={running}
-                  className="min-h-14 rounded-2xl bg-accent px-5 text-lg font-semibold text-white transition active:scale-[0.98] disabled:opacity-50 dark:text-stone-900"
-                >
-                  {running ? `${timer.label} running…` : `⏱ Start ${timer.label} (${clock(timer.seconds)})`}
-                </button>
-              )
-            })}
-          </div>
-        )}
+        <CookStepPhotos ids={step.images} />
 
         {/* With a timer running: offer alerts that reach you with the app closed. */}
         {activeTimerRunning && (
@@ -786,61 +732,53 @@ export default function CookPage() {
       </main>
 
       {/* Bottom: work-ahead nudge (when this step is cooking) + big navigation */}
-      <div className="pad-safe-bottom sticky bottom-0 space-y-3 border-t border-line bg-paper px-4 pt-3">
+      <div className="pad-safe-bottom sticky bottom-0 border-t border-line bg-paper pt-3">
         {/* Once the current step is cooking, invite moving on — its timer keeps
             running in the Meanwhile band and calls you back when it rings, so
             nothing's forgotten. Kept here so it's always visible, not buried
             below a long step. */}
         {currentStepCooking && stepIsHandsOff(step) && !isLast && (
+          <div className="mx-auto mb-3 max-w-2xl px-4">
           <button
             type="button"
             onClick={() => goToStep(index + 1)}
-            className="mx-auto flex w-full max-w-2xl items-center gap-3 rounded-2xl border border-accent/30 bg-accent-soft px-4 py-2.5 text-left transition active:scale-[0.99]"
+            className="flex min-h-12 w-full items-center gap-3 rounded-xl bg-accent-soft px-4 py-2.5 text-left transition active:scale-[0.99]"
           >
-            <span className="text-lg" aria-hidden="true">🍲</span>
-            <span className="flex-1 text-sm leading-snug text-accent">
-              <span className="font-semibold">This is cooking.</span> Work ahead — it keeps counting up top and calls you back when it’s done.
+            <span className="flex-1 text-sm">
+              <span className="font-semibold">This is cooking, so you can work ahead.</span> The timer stays up top and calls you back.
             </span>
-            <svg viewBox="0 0 24 24" className="size-5 shrink-0 text-accent" fill="none" aria-hidden="true">
-              <path d="M9 5l7 7-7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <NextIcon className="size-5" />
           </button>
+          </div>
         )}
-        <div className="mx-auto flex max-w-2xl gap-3">
+        <div className="mx-auto flex max-w-2xl gap-3 px-4">
           <button
             type="button"
             onClick={() => goToStep(index - 1)}
             disabled={isFirst}
-            className="grid h-20 flex-1 place-items-center rounded-2xl border border-line text-lg font-semibold text-ink-soft transition active:scale-[0.98] disabled:opacity-30"
+            className="h-17 flex-1 rounded-xl border border-edge bg-card text-lg font-semibold transition active:scale-[0.98] disabled:opacity-40"
           >
-            <span className="flex items-center gap-2">
-              <svg viewBox="0 0 24 24" className="size-7" fill="none" aria-hidden="true">
-                <path d="M15 19l-7-7 7-7" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              Back
-            </span>
+            Back
           </button>
 
           {isLast ? (
             <button
               type="button"
               onClick={finishMade}
-              className="grid h-20 flex-[1.4] place-items-center rounded-2xl bg-check text-xl font-bold text-white transition active:scale-[0.98]"
+              className="flex h-17 flex-[1.8] flex-col items-center justify-center rounded-xl bg-check text-lg font-semibold text-white transition active:scale-[0.98] dark:text-stone-900"
             >
-              {activeTimerRunning ? 'Finish (timers still running)' : 'Finish ✓'}
+              <span className="flex items-center gap-2">
+                <CheckIcon className="size-6" /> Finish
+              </span>
+              {activeTimerRunning && <span className="text-sm font-normal">Timers are still running</span>}
             </button>
           ) : (
             <button
               type="button"
               onClick={() => goToStep(index + 1)}
-              className="grid h-20 flex-[1.4] place-items-center rounded-2xl bg-accent text-xl font-bold text-white transition active:scale-[0.98] dark:text-stone-900"
+              className="h-17 flex-[1.8] rounded-xl bg-accent text-lg font-semibold text-white transition active:scale-[0.98] dark:text-stone-900"
             >
-              <span className="flex items-center gap-2">
-                Next
-                <svg viewBox="0 0 24 24" className="size-7" fill="none" aria-hidden="true">
-                  <path d="M9 5l7 7-7 7" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </span>
+              Next step
             </button>
           )}
         </div>

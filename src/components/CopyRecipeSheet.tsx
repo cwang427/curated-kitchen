@@ -5,6 +5,7 @@ import { copyRecipeToHousehold, fetchHouseholdRecipes, recipeLineage } from '../
 import { useHouseholds } from '../data/household'
 import { carryCooked, useMyCooked } from '../data/cooked'
 import { describeFirestoreError } from '../lib/errors'
+import { CloseIcon } from './Icons'
 import type { Household, Recipe } from '../lib/types'
 
 /**
@@ -92,28 +93,26 @@ export default function CopyRecipeSheet({
   return (
     <div className="fixed inset-0 z-30 flex flex-col justify-end bg-black/40" onClick={onClose}>
       <div
-        className="pad-safe-bottom max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-paper"
+        className="pad-safe-bottom max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-paper"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 flex items-center justify-between border-b border-line bg-paper px-4 py-3">
-          <h2 className="font-serif text-lg tracking-tight">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-paper py-1 pl-4 pr-2">
+          <h2 className="font-serif text-xl font-semibold">
             {copiedTo ? 'Copied' : 'Copy to another kitchen'}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="grid size-9 place-items-center rounded-full text-ink-soft transition active:bg-line"
+            className="grid size-12 place-items-center rounded-full transition active:bg-line"
           >
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <CloseIcon />
           </button>
         </div>
 
         {copiedTo ? (
           <div className="space-y-4 px-4 py-10 text-center">
-            <p className="font-serif text-xl">
+            <p className="font-serif text-xl font-semibold">
               Copied to <span className="text-accent">{copiedTo}</span>
             </p>
             <p className="mx-auto max-w-sm text-balance text-sm text-ink-soft">
@@ -122,7 +121,7 @@ export default function CopyRecipeSheet({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-11 rounded-full bg-accent px-5 text-sm font-semibold text-white dark:text-stone-900"
+              className="min-h-11 rounded-xl bg-accent px-5 font-semibold text-white dark:text-stone-900"
             >
               Done
             </button>
@@ -137,14 +136,14 @@ export default function CopyRecipeSheet({
             <Link
               to="/settings"
               onClick={onClose}
-              className="inline-block text-sm text-accent underline underline-offset-2"
+              className="inline-block py-2.5 font-semibold text-accent underline underline-offset-2"
             >
               Create or join one in Settings
             </Link>
           </div>
         ) : (
           <div className="px-2 py-2">
-            <p className="px-2 pb-1 text-sm text-ink-faint">
+            <p className="px-2 pb-1 text-ink-soft">
               Puts a separate copy of “{recipe.title}” into:
             </p>
             <ul className="divide-y divide-line">
@@ -157,13 +156,13 @@ export default function CopyRecipeSheet({
                     className="flex min-h-14 w-full items-center justify-between gap-3 px-2 text-left disabled:opacity-50"
                   >
                     <span className="min-w-0">
-                      <span className="block truncate">{k.name}</span>
-                      <span className="block text-xs text-ink-faint">
+                      <span className="block truncate font-semibold">{k.name}</span>
+                      <span className="block text-sm text-ink-soft">
                         {k.memberUids.length + k.friendUids.length > 1 ? 'Shared' : 'Personal'}
                       </span>
                     </span>
                     {dupes[k.id] && (
-                      <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
+                      <span className="ml-auto shrink-0 text-sm text-ink-soft">
                         Already copied
                       </span>
                     )}

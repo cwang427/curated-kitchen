@@ -6,6 +6,7 @@
  */
 import { ALL_TAGS, TAG_GROUPS, droppedTags, normalizeTag, normalizeTags } from '../src/lib/tags'
 import { courseOf, kitchenSections } from '../src/lib/sections'
+import { NO_FILTERS, filterLabels } from '../src/lib/kitchenFilters'
 import type { Recipe } from '../src/lib/types'
 
 let passed = 0
@@ -88,6 +89,12 @@ console.log('the kitchen’s sections (src/lib/sections.ts)')
   eq('neither: one grid, no heading', kitchenSections([kitchen[2]]).map((x) => x.label), [''])
   eq('nothing: no sections', kitchenSections([]).length, 0)
 }
+
+console.log('the kitchen’s filters, in words')
+eq('none on: nothing to say', filterLabels(NO_FILTERS), [])
+eq('each one on is named', filterLabels({ topRated: true, maxTime: 30, tags: ['pasta'] }), ['Top rated', '30 min or less', 'Pasta'])
+eq('an hour reads as an hour', filterLabels({ ...NO_FILTERS, maxTime: 60 }), ['1 hr or less'])
+eq('two-word tags read as words', filterLabels({ ...NO_FILTERS, tags: ['latin-american', 'gluten-free'] }), ['Latin American', 'Gluten-free'])
 
 console.log(`\n${passed} passed, ${failed} failed`)
 if (failed) process.exit(1)

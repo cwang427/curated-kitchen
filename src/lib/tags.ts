@@ -92,6 +92,14 @@ export const TAG_GROUPS: TagGroup[] = [
   },
 ]
 
+const CUISINES = new Set(TAG_GROUPS.find((g) => g.key === 'cuisine')?.tags)
+const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
+
+/** A tag as people read it: "Latin American", "Gluten-free", "Pasta". */
+export function tagLabel(tag: string): string {
+  return CUISINES.has(tag) ? tag.split('-').map(capital).join(' ') : capital(tag)
+}
+
 /** Every allowed tag, in display order (course → cuisine → dish → diet → occasion). */
 export const ALL_TAGS: string[] = TAG_GROUPS.flatMap((g) => g.tags)
 

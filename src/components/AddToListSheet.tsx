@@ -6,6 +6,7 @@ import { useHouseholds } from '../data/household'
 import { additionFromIngredient } from '../lib/grocery'
 import { formatIngredient } from '../lib/quantity'
 import { describeFirestoreError } from '../lib/errors'
+import { CloseIcon } from './Icons'
 import type { Recipe } from '../lib/types'
 
 /**
@@ -84,40 +85,38 @@ export default function AddToListSheet({
   return (
     <div className="fixed inset-0 z-30 flex flex-col justify-end bg-black/40" onClick={onClose}>
       <div
-        className="pad-safe-bottom max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-paper"
+        className="pad-safe-bottom max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-paper"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 flex items-center justify-between border-b border-line bg-paper px-4 py-3">
-          <h2 className="font-serif text-lg tracking-tight">Add to grocery list</h2>
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-paper py-1 pl-4 pr-2">
+          <h2 className="font-serif text-xl font-semibold">Add to groceries</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="grid size-9 place-items-center rounded-full text-ink-soft transition active:bg-line"
+            className="grid size-12 place-items-center rounded-full transition active:bg-line"
           >
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <CloseIcon />
           </button>
         </div>
 
         {addedCount !== null ? (
           <div className="space-y-4 px-4 py-10 text-center">
-            <p className="font-serif text-xl">
+            <p className="font-serif text-xl font-semibold">
               Added {addedCount} to {isMemberHere ? 'your list' : `${targetName}`}
             </p>
             {isMemberHere ? (
               <div className="flex justify-center gap-3">
                 <Link
                   to="/list"
-                  className="min-h-11 rounded-full bg-accent px-5 text-sm font-semibold leading-[44px] text-white dark:text-stone-900"
+                  className="inline-grid min-h-12 place-items-center rounded-xl bg-accent px-5 font-semibold text-white dark:text-stone-900"
                 >
                   View list
                 </Link>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="min-h-11 rounded-full border border-line px-5 text-sm text-ink-soft"
+                  className="min-h-12 rounded-xl border border-edge bg-card px-5 font-semibold"
                 >
                   Keep cooking
                 </button>
@@ -125,13 +124,13 @@ export default function AddToListSheet({
             ) : (
               <>
                 <p className="mx-auto max-w-sm text-balance text-sm text-ink-soft">
-                  It’s on {targetName}’s grocery list. Switch to that kitchen (Settings → Your
+                  It’s on {targetName}’s grocery list. Switch to that kitchen (Settings › Your
                   kitchens) to see it.
                 </p>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="min-h-11 rounded-full bg-accent px-5 text-sm font-semibold text-white dark:text-stone-900"
+                  className="inline-grid min-h-12 place-items-center rounded-xl bg-accent px-5 font-semibold text-white dark:text-stone-900"
                 >
                   Done
                 </button>
@@ -148,12 +147,12 @@ export default function AddToListSheet({
                 </p>
               ) : ownKitchens.length === 0 ? (
                 <p className="px-4 py-2 text-sm text-ink-soft">
-                  You need a kitchen of your own to keep a grocery list. Make one in Settings → Your
+                  You need a kitchen of your own to keep a grocery list. Make one in Settings › Your
                   kitchens.
                 </p>
               ) : ownKitchens.length === 1 ? (
                 <p className="px-4 py-2 text-sm text-ink-faint">
-                  Adding to <span className="font-medium text-ink">{targetName}</span>’s list
+                  Adding to <span className="font-semibold text-ink">{targetName}</span>’s list
                 </p>
               ) : (
                 <label className="block px-4 py-2 text-sm">
@@ -161,7 +160,7 @@ export default function AddToListSheet({
                   <select
                     value={targetId ?? ''}
                     onChange={(e) => setTargetId(e.target.value)}
-                    className="min-h-11 w-full rounded-xl border border-line bg-card px-3 text-base outline-none focus:border-accent"
+                    className="min-h-11 w-full rounded-xl border border-edge bg-card px-3 text-base outline-none focus:border-accent"
                   >
                     {ownKitchens.map((k) => (
                       <option key={k.id} value={k.id}>
@@ -172,15 +171,15 @@ export default function AddToListSheet({
                 </label>
               ))}
 
-            <div className="flex items-center justify-between px-4 py-2 text-sm">
-              <span className="text-ink-faint">
+            <div className="flex items-center justify-between px-4 pt-1">
+              <span className="text-ink-soft">
                 {selected.size} of {recipe.ingredients.length} selected
                 {scale !== 1 && ` · ${scale}× amounts`}
               </span>
               <button
                 type="button"
                 onClick={() => setAll(!allSelected)}
-                className="text-accent underline underline-offset-2"
+                className="min-h-11 font-semibold text-accent underline underline-offset-2"
               >
                 {allSelected ? 'Select none' : 'Select all'}
               </button>
@@ -191,16 +190,16 @@ export default function AddToListSheet({
                 const f = formatIngredient(ingredient, scale)
                 return (
                   <li key={ingredient.id}>
-                    <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-lg px-2 py-2">
+                    <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-2 py-2">
                       <input
                         type="checkbox"
                         checked={selected.has(ingredient.id)}
                         onChange={() => toggle(ingredient.id)}
-                        className="mt-1 size-5 shrink-0 accent-[var(--accent)]"
+                        className="size-6 shrink-0 accent-[var(--accent)]"
                       />
                       <span>
                         {(f.quantity || f.unit) && (
-                          <span className="font-medium tabular-nums">
+                          <span className="font-semibold tabular-nums">
                             {[f.quantity, f.unit].filter(Boolean).join(' ')}{' '}
                           </span>
                         )}
@@ -223,9 +222,9 @@ export default function AddToListSheet({
                 type="button"
                 onClick={add}
                 disabled={selected.size === 0 || busy || !targetId}
-                className="min-h-12 w-full rounded-2xl bg-accent text-base font-semibold text-white transition active:scale-[0.99] disabled:opacity-50 dark:text-stone-900"
+                className="min-h-14 w-full rounded-xl bg-accent text-lg font-semibold text-white transition active:scale-[0.99] disabled:opacity-50 dark:text-stone-900"
               >
-                {busy ? 'Adding…' : `Add ${selected.size} to list`}
+                {busy ? 'Adding…' : `Add ${selected.size} to groceries`}
               </button>
             </div>
           </>

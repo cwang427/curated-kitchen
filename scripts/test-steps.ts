@@ -5,7 +5,7 @@
  *
  *   npm run test:steps
  */
-import { formatIngredient, ingredientsAtStep, isDivided, splitStepText } from '../src/lib/quantity'
+import { formatIngredient, ingredientsAtStep, unstatedIngredients, isDivided, splitStepText } from '../src/lib/quantity'
 import type { Ingredient } from '../src/lib/types'
 
 let passed = 0
@@ -116,6 +116,13 @@ eq('more than the recipe has: the list wins',
   shown('Add {{3 tbsp}} butter.', [butter]), ['2 tbsp unsalted butter'])
 eq('to taste stays without an amount',
   shown('Season with salt.', [ing('kosher salt', null, null, { prep: 'to taste' })]), ['kosher salt, to taste'])
+
+console.log('\nwhat the recipe page adds under a step: only amounts its text leaves out')
+const added = (text: string, used: Ingredient[]) => unstatedIngredients(text, used).map((i) => i.item)
+eq('the text already gives the amount: nothing to add', added(toast, [oil]), [])
+eq('the text leaves it out: listed', added('Drizzle with olive oil.', [oil]), ['extra-virgin olive oil'])
+eq('only the ones it leaves out', added('Heat {{1 tbsp}} olive oil, then stir in the butter.', [oil, butter]), ['unsalted butter'])
+eq('no amount to give: nothing to add', added('Season with salt.', [ing('kosher salt', null, null)]), [])
 
 console.log(`\n${passed} passed, ${failed} failed`)
 process.exit(failed > 0 ? 1 : 0)

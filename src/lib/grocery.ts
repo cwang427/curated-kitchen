@@ -119,31 +119,29 @@ export function planMerge(existing: GroceryItem[], additions: Addition[]): Merge
   return { creates, updates }
 }
 
-/** Render a grocery item's amount, e.g. "3", "1½ cups", "2–3", "" for none. */
-export function formatGroceryAmount(item: GroceryItem): string {
-  if (item.quantity === null) return ''
-  // Reuse the ingredient formatter at scale 1 (the stored amount is final).
-  const formatted = formatIngredient(
+/** Reuse the ingredient formatter at scale 1 (the stored amount is final). */
+function formatted(item: GroceryItem) {
+  const { id, quantity, quantityMax, unit, canonical, category } = item
+  return formatIngredient(
     {
-      id: item.id,
-      quantity: item.quantity,
-      quantityMax: item.quantityMax,
-      unit: item.unit,
-      item: '',
-      itemPlural: null,
-      canonical: item.canonical,
-      prep: null,
-      alt: null,
-      note: null,
-      optional: false,
-      scalable: true,
-      category: item.category,
-      group: null,
-      raw: '',
+      id, quantity, quantityMax, unit, canonical, category,
+      item: item.name, itemPlural: null, prep: null, alt: null, note: null,
+      optional: false, scalable: true, group: null, raw: '',
     },
     1,
   )
-  return [formatted.quantity, formatted.unit].filter(Boolean).join(' ').trim()
+}
+
+/** Render a grocery item's amount, e.g. "3", "1½ cups", "2–3", "" for none. */
+export function formatGroceryAmount(item: GroceryItem): string {
+  if (item.quantity === null) return ''
+  const { quantity, unit } = formatted(item)
+  return [quantity, unit].filter(Boolean).join(' ').trim()
+}
+
+/** Its name beside that amount: "3 yellow onions", but "6 cloves garlic". */
+export function formatGroceryName(item: GroceryItem): string {
+  return formatted(item).item
 }
 
 const CATEGORY_LABELS: Record<GroceryCategory, string> = {

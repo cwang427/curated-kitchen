@@ -83,14 +83,14 @@ export default function JoinPage() {
 
         {state.status === 'error' && (
           <>
-            <p className="font-serif text-2xl tracking-tight">Invite problem</p>
+            <p className="font-serif text-2xl font-semibold">Invite problem</p>
             <p role="alert" className="text-ink-soft">
               {state.message}
             </p>
             <button
               type="button"
               onClick={() => navigate('/', { replace: true })}
-              className="text-accent underline"
+              className="min-h-11 font-semibold text-accent underline underline-offset-2"
             >
               Go to my kitchen
             </button>
@@ -101,11 +101,11 @@ export default function JoinPage() {
           <>
             <div className="space-y-2">
               <p className="text-ink-soft">You’ve been invited to join</p>
-              <p className="font-serif text-3xl tracking-tight">{state.status === 'ready' ? state.householdName : ''}</p>
-              <p className="text-sm text-ink-faint">
+              <p className="font-serif text-3xl font-semibold">{state.status === 'ready' ? state.householdName : ''}</p>
+              <p className="text-ink-soft">
                 {state.status === 'ready' && state.role === 'friend'
-                  ? 'As a guest — you’ll see recipes they share with you.'
-                  : 'As a member — you’ll share recipes, the grocery list, and the cook log.'}
+                  ? 'As a guest, you’ll see the recipes they share with you.'
+                  : 'As a member, you’ll share recipes and the grocery list.'}
               </p>
             </div>
             <button
@@ -119,7 +119,7 @@ export default function JoinPage() {
             <button
               type="button"
               onClick={() => navigate('/', { replace: true })}
-              className="text-sm text-ink-faint underline"
+              className="min-h-11 text-ink-soft underline underline-offset-2"
             >
               Not now
             </button>

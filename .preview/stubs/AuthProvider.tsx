@@ -4,6 +4,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
+// One object, like the real provider's state: effects that depend on `user`
+// must not run again on every render.
+const USER = { uid: 'u', displayName: 'Cassidy', email: 'c@example.com', photoURL: null }
+
 /**
  * Add ?signedout to the preview URL to render the sign-in screen instead of
  * the app. Errors can be previewed with ?signedout&error.
@@ -19,7 +23,7 @@ export function useAuth() {
   const [submitting, setSubmitting] = useState(false)
 
   return {
-    user: signedOut ? null : { uid: 'u', displayName: 'Cassidy', email: 'c@example.com', photoURL: null },
+    user: signedOut ? null : USER,
     profile: signedOut ? null : { uid: 'u', displayName: 'Cassidy', email: 'c@example.com', photoURL: null, householdIds: ['hh_preview', 'hh_personal'], defaultHouseholdId: 'hh_preview', pendingInvite: null },
     household: signedOut
       ? null

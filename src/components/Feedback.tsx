@@ -4,7 +4,7 @@ import { FEEDBACK_KITCHEN, sendFeedback, setFeedbackDone, useFeedback } from '..
 import { FEEDBACK_MAX, feedbackForClaude, type FeedbackItem } from '../lib/feedback'
 import { agoText } from '../lib/when'
 
-const button = 'min-h-11 rounded-full px-4 text-sm transition active:scale-[0.98] disabled:opacity-50'
+const button = 'min-h-11 rounded-xl px-4 font-semibold transition active:scale-[0.98] disabled:opacity-50'
 
 /**
  * Settings' feedback section: a "Send feedback" box for friends, and the
@@ -62,8 +62,8 @@ function FeedbackForm() {
 
   const left = FEEDBACK_MAX - text.length
   return (
-    <section className="rounded-2xl border border-line bg-card p-4">
-      <h3 className="font-medium">Send feedback</h3>
+    <section className="rounded-xl border border-line bg-card p-4">
+      <h3 className="font-semibold">Send feedback</h3>
       <p className="mt-1 text-sm text-ink-soft">
         Something confusing, broken, or missing? Tell {to} here — only they will see it.
       </p>
@@ -77,15 +77,15 @@ function FeedbackForm() {
         rows={4}
         aria-label="Your feedback"
         placeholder="What happened, or what you’d like…"
-        className="mt-3 w-full resize-y rounded-xl border border-line bg-paper px-3 py-2 text-base outline-none focus:border-accent"
+        className="mt-3 w-full resize-y rounded-xl border border-edge bg-paper px-3 py-2 text-base outline-none focus:border-accent"
       />
       <div className="mt-2 flex items-center justify-between gap-3">
-        <span className="text-xs tabular-nums text-ink-faint">{left < 200 ? `${left} characters left` : ''}</span>
+        <span className="text-sm tabular-nums text-ink-soft">{left < 200 ? `${left} characters left` : ''}</span>
         <button
           type="button"
           onClick={send}
           disabled={!text.trim() || sending}
-          className={`${button} bg-accent font-semibold text-white dark:text-stone-900`}
+          className={`${button} bg-accent text-white dark:text-stone-900`}
         >
           {sending ? 'Sending…' : 'Send'}
         </button>
@@ -129,11 +129,8 @@ function FeedbackInbox() {
   }
 
   return (
-    <section className="rounded-2xl border border-line bg-card p-4">
-      <h3 className="flex items-baseline gap-2 font-medium">
-        Feedback from friends
-        {open.length > 0 && <span className="text-sm font-normal text-ink-faint">{open.length} open</span>}
-      </h3>
+    <section className="rounded-xl border border-line bg-card p-4">
+      <h3 className="font-semibold">Feedback from friends</h3>
       {open.length === 0 ? (
         <p className="mt-1 text-sm text-ink-soft">
           Nothing waiting. Friends send it from Settings › Send feedback — only you can read it.
@@ -149,11 +146,11 @@ function FeedbackInbox() {
             <button
               type="button"
               onClick={() => void copy()}
-              className={`${button} w-full border border-line font-medium text-ink-soft`}
+              className={`${button} w-full border border-edge bg-card`}
             >
-              {copied === 'yes' ? 'Copied ✓' : 'Copy open feedback for Claude'}
+              {copied === 'yes' ? 'Copied' : 'Copy open feedback for Claude'}
             </button>
-            <p className="mt-1 text-xs text-ink-faint">Paste it into a chat with Claude to work through it.</p>
+            <p className="mt-1 text-sm text-ink-soft">Paste it into a chat with Claude to work through it.</p>
             {copied === 'failed' && (
               <textarea
                 readOnly
@@ -173,7 +170,7 @@ function FeedbackInbox() {
             type="button"
             onClick={() => setShowDone((v) => !v)}
             aria-expanded={showDone}
-            className="min-h-11 text-sm text-ink-faint underline underline-offset-2"
+            className="min-h-11 text-ink-soft underline underline-offset-2"
           >
             {showDone ? 'Hide' : 'Show'} {done.length} done
           </button>
@@ -199,20 +196,20 @@ function FeedbackCard({ item, now }: { item: FeedbackItem; now: number }) {
   return (
     <li className={`rounded-xl border border-line p-3 ${item.done ? 'bg-paper' : 'bg-card'}`}>
       <p className="text-sm">
-        <span className="font-medium">{item.name}</span>
+        <span className="font-semibold">{item.name}</span>
         <span className="text-ink-faint"> · {agoText(item.createdAt, now) || 'sending…'}</span>
       </p>
       <p className={`mt-1 whitespace-pre-wrap text-pretty ${item.done ? 'text-ink-faint' : 'text-ink'}`}>{item.text}</p>
       <div className="mt-2 flex items-center justify-between gap-3">
-        <p className="min-w-0 text-xs text-ink-faint">
+        <p className="min-w-0 text-sm text-ink-soft">
           {item.device} · v{item.version}
         </p>
         <button
           type="button"
           onClick={toggle}
-          className={`${button} shrink-0 border border-line ${item.done ? 'text-ink-faint' : 'font-medium text-check'}`}
+          className={`${button} shrink-0 border border-edge bg-card`}
         >
-          {item.done ? 'Not done' : 'Done ✓'}
+          {item.done ? 'Not done' : 'Mark done'}
         </button>
       </div>
       {error && (

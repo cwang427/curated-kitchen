@@ -47,7 +47,7 @@ export default function EditRecipePage() {
           <p className="mt-10 text-center text-ink-faint">Loading…</p>
         ) : error || !recipe ? (
           <div className="mt-16 space-y-3 text-center">
-            <p className="font-serif text-xl">{error ? 'Could not open that recipe' : 'Recipe not found'}</p>
+            <p className="font-serif text-xl font-semibold">{error ? 'Could not open that recipe' : 'Recipe not found'}</p>
             <Link to="/" className="inline-block text-accent underline">
               Back to all recipes
             </Link>
