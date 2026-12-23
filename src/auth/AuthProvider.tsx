@@ -9,12 +9,14 @@ import {
 } from 'react'
 import {
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
   type User,
 } from 'firebase/auth'
 import { auth } from '../lib/firebase'
 import { ensureUserAndHousehold } from '../data/household'
+import { describeResetError, describeSignInError } from '../lib/authErrors'
 import { describeFirestoreError } from '../lib/errors'
 import type { Household, UserProfile } from '../lib/types'
 
@@ -27,39 +29,14 @@ interface AuthState {
   submitting: boolean
   error: string | null
   signIn: (email: string, password: string) => Promise<void>
+  /** Email a link to set a new password. True once it's on its way. */
+  resetPassword: (email: string) => Promise<boolean>
   signOut: () => Promise<void>
   /** Re-read the profile and active household — after a join or a switch. */
   refresh: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthState | null>(null)
-
-/**
- * Firebase's codes are accurate but unhelpful at 7am. Note that recent
- * versions collapse "wrong password" and "no such user" into
- * invalid-credential on purpose, so an attacker can't probe for which
- * addresses exist — the message here has to cover both.
- */
-function describeAuthError(code: string | undefined, fallback: string): string {
-  switch (code) {
-    case 'auth/invalid-credential':
-    case 'auth/wrong-password':
-    case 'auth/user-not-found':
-      return 'That email and password don’t match an account.'
-    case 'auth/invalid-email':
-      return 'That doesn’t look like an email address.'
-    case 'auth/user-disabled':
-      return 'That account has been disabled.'
-    case 'auth/too-many-requests':
-      return 'Too many attempts. Wait a minute and try again.'
-    case 'auth/network-request-failed':
-      return 'Can’t reach Firebase — check your connection.'
-    case 'auth/operation-not-allowed':
-      return 'Email/password sign-in isn’t enabled for this Firebase project.'
-    default:
-      return fallback
-  }
-}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
@@ -102,9 +79,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await signInWithEmailAndPassword(auth, email.trim(), password)
       // onAuthStateChanged takes it from here.
     } catch (cause) {
-      setError(
-        describeAuthError((cause as { code?: string }).code, 'Sign-in failed. Try again.'),
-      )
+      setError(describeSignInError((cause as { code?: string }).code))
+    } finally {
+      setSubmitting(false)
+    }
+  }, [])
+
+  const resetPassword = useCallback(async (email: string) => {
+    setError(null)
+    setSubmitting(true)
+    try {
+      await sendPasswordResetEmail(auth, email.trim())
+      return true
+    } catch (cause) {
+      const message = describeResetError((cause as { code?: string }).code)
+      setError(message)
+      return message === null
     } finally {
       setSubmitting(false)
     }
@@ -123,8 +113,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<AuthState>(
-    () => ({ user, profile, household, loading, submitting, error, signIn, signOut, refresh }),
-    [user, profile, household, loading, submitting, error, signIn, signOut, refresh],
+    () => ({ user, profile, household, loading, submitting, error, signIn, resetPassword, signOut, refresh }),
+    [user, profile, household, loading, submitting, error, signIn, resetPassword, signOut, refresh],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

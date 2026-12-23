@@ -1,15 +1,34 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useAuth } from './AuthProvider'
 
 export default function SignIn() {
-  const { signIn, submitting, error } = useAuth()
+  const { signIn, resetPassword, submitting, error } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  // Under "Forgot password?": what to do next, or that the email is coming.
+  const [resetNote, setResetNote] = useState<string | null>(null)
+  const emailField = useRef<HTMLInputElement>(null)
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
     if (!email || !password || submitting) return
+    setResetNote(null)
     void signIn(email, password)
+  }
+
+  const onForgot = async () => {
+    const address = email.trim()
+    if (!address) {
+      setResetNote('Type your email above, then tap “Forgot password?” again.')
+      emailField.current?.focus()
+      return
+    }
+    setResetNote(null)
+    if (await resetPassword(address)) {
+      setResetNote(
+        `If ${address} has an account, an email is on its way with a link to set a new password. If you don’t see it, check spam.`,
+      )
+    }
   }
 
   return (
@@ -35,6 +54,7 @@ export default function SignIn() {
             </label>
             <input
               id="email"
+              ref={emailField}
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -71,10 +91,25 @@ export default function SignIn() {
             disabled={submitting || !email || !password}
             className="min-h-12 w-full rounded-xl bg-accent text-base font-semibold text-white transition active:scale-[0.99] disabled:opacity-50 dark:text-stone-900"
           >
-            {submitting ? 'Signing in…' : 'Sign in'}
+            {submitting ? 'One moment…' : 'Sign in'}
           </button>
 
-          {error && (
+          <button
+            type="button"
+            onClick={() => void onForgot()}
+            disabled={submitting}
+            className="min-h-11 w-full text-sm font-medium text-accent disabled:opacity-50"
+          >
+            Forgot password?
+          </button>
+
+          {resetNote && (
+            <p role="status" className="text-center text-sm text-ink-soft">
+              {resetNote}
+            </p>
+          )}
+
+          {error && !resetNote && (
             <p
               id="signin-error"
               role="alert"
@@ -85,8 +120,8 @@ export default function SignIn() {
           )}
         </form>
 
-        <p className="mt-8 text-center text-xs text-ink-faint">
-          Accounts are created in the Firebase console — there's no sign-up here.
+        <p className="mt-8 text-center text-sm text-ink-soft">
+          New here? Ask the person who invited you to set up your account.
         </p>
       </div>
     </div>

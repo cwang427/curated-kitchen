@@ -438,13 +438,84 @@ export function splitStepText(text: string): string[] {
     .filter(Boolean)
 }
 
-/**
- * The recipe says this ingredient is split across steps — "8 tbsp butter,
- * divided". A step's chips show an ingredient's whole amount while the step's
- * own text says the part it uses ("{{4 tbsp}} of the butter"), so the chip
- * says "divided" too. Only when the recipe says so: an ingredient merely
- * mentioned again in a later step ("toss with the cooked farro") isn't divided.
- */
+/** The recipe says this ingredient is split across steps — "8 tbsp butter, divided". */
 export function isDivided(ingredient: { prep: string | null; note: string | null }): boolean {
   return /\bdivided\b/i.test(`${ingredient.prep ?? ''} ${ingredient.note ?? ''}`)
+}
+
+/** Words that can sit between an amount and its ingredient: "{{1 tbsp}} of the remaining butter". */
+const BEFORE_ITEM = new Set(['of', 'the', 'your', 'remaining', 'reserved', 'more', 'additional', 'another', 'extra'])
+/** Words that can follow it. Any other word may make it a different thing ("butter mixture"). */
+const AFTER_ITEM = new Set([
+  'and', 'or', 'plus', 'with', 'along', 'in', 'into', 'to', 'on', 'onto', 'over', 'for', 'from',
+  'at', 'until', 'then', 'together', 'evenly', 'per', 'each',
+])
+
+const sameWord = (a: string, b: string): boolean =>
+  a === b || pluralizeWord(a) === b || a === pluralizeWord(b)
+
+/**
+ * How much of the ingredient's name the text straight after an amount spells
+ * out: "of the olive oil with…" gives 2 for "extra-virgin olive oil", and 0
+ * when it names something else.
+ */
+function namesItem(after: string, item: string): number {
+  // Only up to the next punctuation: past that it's a new thought.
+  const words = (after.match(/^[^.,;:()—]*/)?.[0] ?? '').toLowerCase().split(/[\s-]+/).filter(Boolean)
+  const name = item.toLowerCase().split(/[\s-]+/)
+  // Longest first, so "extra-virgin" is part of the name when it's written out.
+  for (let start = 0; start < name.length; start++) {
+    const tail = name.slice(start)
+    for (let at = 0; at === 0 || BEFORE_ITEM.has(words[at - 1]); at++) {
+      const next = words[at + tail.length]
+      if (
+        tail.every((word, i) => words[at + i] !== undefined && sameWord(words[at + i], word)) &&
+        (next === undefined || AFTER_ITEM.has(next))
+      ) {
+        return tail.length
+      }
+      if (at >= words.length) break
+    }
+  }
+  return 0
+}
+
+/**
+ * A step's ingredients, each with the amount THIS step uses — "3 tbsp" of the
+ * recipe's 4 — so the list beside a step never disagrees with its text. The
+ * amount is taken only from a {{ }} token the text plainly attaches to that one
+ * ingredient; whenever there's doubt the whole amount stays, marked "divided"
+ * if the recipe says so.
+ */
+export function ingredientsAtStep(text: string, used: Ingredient[]): Ingredient[] {
+  const parts = new Map<string, Extract<StepSegment, { type: 'quantity' }>[]>()
+  const segments = parseStepText(text)
+  segments.forEach((segment, i) => {
+    const after = segments[i + 1]
+    if (segment.type !== 'quantity' || after?.type !== 'text') return
+    const matches = used
+      .map((ingredient) => ({ id: ingredient.id, words: namesItem(after.value, ingredient.item) }))
+      .filter((m) => m.words > 0)
+      .sort((a, b) => b.words - a.words)
+    // "the oil", with two oils in the step, could be either.
+    if (matches.length === 0 || matches[0].words === matches[1]?.words) return
+    parts.set(matches[0].id, [...(parts.get(matches[0].id) ?? []), segment])
+  })
+
+  return used.map((ingredient) => {
+    if (ingredient.quantity === null) return ingredient
+    const [part, second] = parts.get(ingredient.id) ?? []
+    const size = part && convert(part.quantityMax ?? part.quantity, part.unit, ingredient.unit)
+    const whole = ingredient.quantityMax ?? ingredient.quantity
+    if (part && !second && size != null && size < whole - EPSILON) {
+      const { quantity, quantityMax, unit } = part
+      const prep = ingredient.prep?.replace(/(,\s*)?\bdivided\b/i, '').replace(/^[,;\s]+/, '') || null
+      // Scalable, whatever the ingredient says: the step's own amount is.
+      return { ...ingredient, quantity, quantityMax, unit, prep, note: null, alt: null, scalable: true }
+    }
+    if (isDivided(ingredient) && !/\bdivided\b/i.test(ingredient.prep ?? '')) {
+      return { ...ingredient, prep: [ingredient.prep, 'divided'].filter(Boolean).join(', ') }
+    }
+    return ingredient
+  })
 }

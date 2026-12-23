@@ -611,7 +611,11 @@ client together, and re-run the rules test.
 
 Email/password (not Google — its cross-domain redirect breaks in an installed
 iOS PWA). Accounts are created in the Firebase console; there is no in-app
-sign-up. `firebaseConfig.ts` is committed on purpose — those values aren't
+sign-up. **Forgot password?** on the sign-in screen (v0.58) emails Firebase's
+own reset link; it says "if that address has an account" either way, so nobody
+can probe for accounts, and it only helps if the account has a real address.
+What the screen says when Firebase refuses is `src/lib/authErrors.ts`
+(`npm run test:auth`) — never the word "Firebase" to a friend. `firebaseConfig.ts` is committed on purpose — those values aren't
 secret; `firestore.rules` is the security boundary.
 
 ## Versioning
@@ -654,7 +658,7 @@ bump (0.x.0) per shipped feature, patch (0.x.y) for fixes.
   (you write only your own; merges touch only that recipe), and `feedback`
   (anyone sends as themselves; only the main kitchen's owner reads).
 - `npm run test:import` / `npm run test:text` / `npm run test:grocery` /
-  `npm run test:steps` / `npm run test:draft` /
+  `npm run test:steps` / `npm run test:auth` / `npm run test:draft` /
   `npm run test:cook` / `npm run test:ai` / `npm run test:units` /
   `npm run test:tags` / `npm run test:ratings` / `npm run test:feedback` — pure-logic unit tests for the JSON-LD converter, the
   free pasted-text importer (real full-page fixtures under
@@ -672,7 +676,7 @@ bump (0.x.0) per shipped feature, patch (0.x.y) for fixes.
   `src/lib/ratings.ts`), and
   feedback's phone label and copy-for-Claude block (`src/lib/feedback.ts`);
   `test:ai` also covers step links by position and components, `test:draft`
-  the editor's sections, `test:steps` the "divided" rule. Run after touching
+  the editor's sections, `test:steps` the "divided" rule and each step's own amounts. Run after touching
   `src/lib/importRecipe.ts`, `src/lib/importText.ts`, `src/lib/grocery.ts`,
   `src/lib/quantity.ts`, `src/lib/recipeDraft.ts`,
   `src/lib/cookboard.ts`, `src/lib/aiRecipe.ts`, `src/lib/units.ts`,
@@ -1078,8 +1082,12 @@ source's wording otherwise; to-taste ingredients stay as written, a
 non-scaling amount stays plain text, and an unclear portion is left without
 an amount rather than guessed. A step's chip shows the ingredient's whole
 amount, so when **the recipe itself says "divided"** (`isDivided`: prep or
-note) the chip says "8 tbsp butter, divided" (cook mode's checklist already
-shows the prep). Not by counting steps: an ingredient merely mentioned again
+note) the chip says "8 tbsp butter, divided". Since v0.58 both the chips and cook
+mode's checklist show **the part that step uses** when its text plainly says it
+(`ingredientsAtStep` in `src/lib/quantity.ts`: a `{{ }}` token directly followed
+by that ingredient's name, in a compatible unit, less than the whole) — "3 tbsp"
+beside "Heat 3 tbsp of the olive oil", not the recipe's 4. Any doubt (two amounts,
+two oils, "butter mixture") keeps the whole amount, marked divided. Not by counting steps: an ingredient merely mentioned again
 isn't divided, and hand-linked recipes link the same item to several steps.
 **Editor**: each ingredient has a **Section** field (suggests the recipe's
 sections, `<datalist>`); `sectionsInUse` derives `groups` on save — existing

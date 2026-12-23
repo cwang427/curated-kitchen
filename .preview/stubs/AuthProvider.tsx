@@ -33,6 +33,10 @@ export function useAuth() {
       setSubmitting(true)
       setTimeout(() => setSubmitting(false), 900)
     },
+    resetPassword: async () => {
+      await new Promise((r) => setTimeout(r, 300))
+      return !params.has('error')
+    },
     signOut: async () => {},
     refresh: async () => {},
   } as never

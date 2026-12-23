@@ -16,7 +16,7 @@ import { askToRate, markMade } from '../data/cooked'
 import { photoSrc, usePhotoUrls } from '../data/photos'
 import { timerRangHere } from '../data/notifications'
 import { NotifyNudge } from '../components/ImportQueue'
-import { formatIngredient, formatStepQuantity, parseStepText, splitStepText } from '../lib/quantity'
+import { formatIngredient, formatStepQuantity, ingredientsAtStep, parseStepText, splitStepText } from '../lib/quantity'
 import type { CookDish, CookSession, Ingredient, Step, SyncTimer } from '../lib/types'
 
 /* ---------------------------------------------------------------- *
@@ -433,9 +433,10 @@ export default function CookPage() {
   const steps = recipe.steps
   const index = Math.max(0, Math.min(synced ? session!.stepIndex : localIndex, steps.length - 1))
   const step: Step = steps[index]
-  const stepIngredients = step.ingredientIds
-    .map((id) => byId.get(id))
-    .filter((i): i is Ingredient => i !== undefined)
+  const stepIngredients = ingredientsAtStep(
+    step.text,
+    step.ingredientIds.map((id) => byId.get(id)).filter((i): i is Ingredient => i !== undefined),
+  )
   // Prefer a hand-authored concise version; otherwise split the full prose into
   // its sentences so a paragraph reads as one action per line.
   const cookLines = step.brief && step.brief.length > 0 ? step.brief : splitStepText(step.text)

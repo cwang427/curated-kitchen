@@ -1,4 +1,4 @@
-import { formatIngredient, formatStepQuantity, isDivided, parseStepText } from '../lib/quantity'
+import { formatIngredient, formatStepQuantity, ingredientsAtStep, isDivided, parseStepText } from '../lib/quantity'
 import { photoSrc, usePhotoUrls } from '../data/photos'
 import { PhotoStrip } from './PhotoViewer'
 import type { Ingredient, Step } from '../lib/types'
@@ -36,9 +36,10 @@ function StepRow({
   done: boolean
   onToggle: () => void
 }) {
-  const used = step.ingredientIds
-    .map((id) => ingredients.get(id))
-    .filter((i): i is Ingredient => i !== undefined)
+  const used = ingredientsAtStep(
+    step.text,
+    step.ingredientIds.map((id) => ingredients.get(id)).filter((i): i is Ingredient => i !== undefined),
+  )
 
   const stepImages = step.images ?? []
   const photoUrls = usePhotoUrls(stepImages)
@@ -89,7 +90,7 @@ function StepRow({
                   {[formatted.quantity, formatted.unit, formatted.item]
                     .filter(Boolean)
                     .join(' ')}
-                  {/* The whole amount, while the step's text says its part. */}
+                  {/* The whole amount: the step's text doesn't say its part. */}
                   {isDivided(ingredient) && formatted.quantity ? ', divided' : ''}
                 </span>
               )
