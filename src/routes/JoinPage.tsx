@@ -3,14 +3,14 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { doc, getDoc } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { useAuth } from '../auth/AuthProvider'
+import { StillWorking } from '../components/StillWorking'
 import { InviteError, joinByCode } from '../data/invites'
 import { describeFirestoreError } from '../lib/errors'
 import type { HouseholdRole } from '../lib/types'
 
 type State =
   | { status: 'loading' }
-  | { status: 'ready'; householdName: string; role: HouseholdRole }
-  | { status: 'joining' }
+  | { status: 'ready' | 'joining'; householdName: string; role: HouseholdRole }
   | { status: 'error'; message: string }
 
 /**
@@ -59,8 +59,8 @@ export default function JoinPage() {
   }, [code])
 
   const accept = async () => {
-    if (!user) return
-    setState({ status: 'joining' })
+    if (!user || state.status !== 'ready') return
+    setState({ ...state, status: 'joining' })
     try {
       await joinByCode(code, user.uid)
       await refresh()
@@ -101,9 +101,9 @@ export default function JoinPage() {
           <>
             <div className="space-y-2">
               <p className="text-ink-soft">You’ve been invited to join</p>
-              <p className="font-serif text-3xl font-semibold">{state.status === 'ready' ? state.householdName : ''}</p>
+              <p className="font-serif text-3xl font-semibold">{state.householdName}</p>
               <p className="text-ink-soft">
-                {state.status === 'ready' && state.role === 'friend'
+                {state.role === 'friend'
                   ? 'As a guest, you’ll see the recipes they share with you.'
                   : 'As a member, you’ll share recipes and the grocery list.'}
               </p>
@@ -116,6 +116,7 @@ export default function JoinPage() {
             >
               {state.status === 'joining' ? 'Joining…' : 'Join'}
             </button>
+            <StillWorking busy={state.status === 'joining'} />
             <button
               type="button"
               onClick={() => navigate('/', { replace: true })}

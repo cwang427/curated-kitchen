@@ -17,8 +17,8 @@ import { isStandalone } from './notifications'
 /*
  * Feedback from friends, kept privately for the app's owner (v0.55).
  *
- * "The app's owner" is the owner of its main kitchen — the one the weekly
- * recipe backup saves, whose id the deploy passes in from the repo's
+ * "The app's owner" is the owner of its main kitchen — the one
+ * whose id the deploy passes in from the repo's
  * KITCHEN_HOUSEHOLD_ID variable (deploy.yml → VITE_FEEDBACK_KITCHEN). Every
  * message is addressed to that kitchen, and firestore.rules lets only its
  * owner read one, so nobody has to look up or paste an account id. Anyone

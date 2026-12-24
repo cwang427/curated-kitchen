@@ -16,7 +16,8 @@ import {
   switchHousehold,
   useHouseholds,
 } from '../data/household'
-import { createInvite, inviteLink, listInvites, revokeInvite } from '../data/invites'
+import { StillWorking } from '../components/StillWorking'
+import { createInvite, inviteLink, listInvites, revokeInvites } from '../data/invites'
 import {
   disableNotifications,
   enableNotifications,
@@ -43,6 +44,7 @@ function KitchenSwitcher() {
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState('')
   const [busy, setBusy] = useState(false)
+  const [switchingTo, setSwitchingTo] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   if (!user || !household) return null
@@ -50,6 +52,7 @@ function KitchenSwitcher() {
   const switchTo = async (id: string) => {
     if (id === household.id || busy) return
     setBusy(true)
+    setSwitchingTo(id)
     setError(null)
     try {
       await switchHousehold(user.uid, id)
@@ -58,6 +61,7 @@ function KitchenSwitcher() {
       setError(describeFirestoreError(cause, 'switch kitchens'))
     } finally {
       setBusy(false)
+      setSwitchingTo(null)
     }
   }
 
@@ -124,6 +128,8 @@ function KitchenSwitcher() {
                 </span>
                 {active ? (
                   <span className="shrink-0 text-sm font-semibold">Active</span>
+                ) : switchingTo === k.id ? (
+                  <span className="shrink-0 text-sm text-ink-soft">Switching…</span>
                 ) : (
                   <svg viewBox="0 0 24 24" className="size-5 shrink-0 text-ink-faint" fill="none" aria-hidden="true">
                     <path d="M9 5l7 7-7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -181,6 +187,7 @@ function KitchenSwitcher() {
         </button>
       )}
 
+      <StillWorking busy={busy} />
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
           {error}
@@ -201,7 +208,7 @@ interface RowAction {
 function PeopleList() {
   const { user, profile, household, refresh } = useAuth()
   const [profiles, setProfiles] = useState<Map<string, UserProfile>>(new Map())
-  const [busyUid, setBusyUid] = useState<string | null>(null)
+  const [busy, setBusy] = useState<{ uid: string; label: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const memberUids = household?.memberUids ?? []
@@ -234,7 +241,7 @@ function PeopleList() {
   const perform = async (uid: string, action: RowAction) => {
     if (action.confirm && !confirm(action.confirm)) return
     setError(null)
-    setBusyUid(uid)
+    setBusy({ uid, label: action.label })
     try {
       await action.run()
       // Membership isn't a live subscription, so pull the fresh household.
@@ -242,7 +249,7 @@ function PeopleList() {
     } catch (cause) {
       setError(describeFirestoreError(cause, 'update the kitchen'))
     } finally {
-      setBusyUid(null)
+      setBusy(null)
     }
   }
 
@@ -305,13 +312,13 @@ function PeopleList() {
               <button
                 key={action.label}
                 type="button"
-                disabled={busyUid === uid}
+                disabled={busy !== null}
                 onClick={() => perform(uid, action)}
                 className={`min-h-11 rounded-xl border border-edge bg-card px-4 font-semibold transition active:scale-[0.98] disabled:opacity-50 ${
                   action.danger ? 'text-red-600 dark:text-red-400' : ''
                 }`}
               >
-                {action.label}
+                {busy?.uid === uid && busy.label === action.label ? 'Saving…' : action.label}
               </button>
             ))}
           </div>
@@ -329,6 +336,7 @@ function PeopleList() {
         {memberUids.map((uid) => row(uid, 'member'))}
         {friendUids.map((uid) => row(uid, 'friend'))}
       </ul>
+      <StillWorking busy={busy !== null} />
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
           {error}
@@ -358,7 +366,7 @@ function useCopied() {
 }
 
 function InvitePanel({ role }: { role: HouseholdRole }) {
-  const { user, household, refresh } = useAuth()
+  const { user, household } = useAuth()
   const { copied, copy } = useCopied()
   const [code, setCode] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -386,23 +394,13 @@ function InvitePanel({ role }: { role: HouseholdRole }) {
 
   if (!user || !household || !isMember) return null
 
-  // Every link of this role, not just the one on screen: an older one still
-  // out there would let someone in after "Revoke".
-  const revokeAll = async () => {
-    const existing = await listInvites(household.id, role)
-    await Promise.all(existing.map((invite) => revokeInvite(invite.code)))
-  }
-
   const generate = async () => {
     setBusy(true)
     setError(null)
     try {
       // Retire any earlier links of this role so live invites don't pile up.
-      await revokeAll()
-
-      const next = await createInvite(household.id, household.name, user.uid, role)
-      setCode(next)
-      await refresh()
+      await revokeInvites(household.id, role)
+      setCode(await createInvite(household.id, household.name, user.uid, role))
     } catch (cause) {
       setError(describeFirestoreError(cause, 'create an invite'))
     } finally {
@@ -414,9 +412,8 @@ function InvitePanel({ role }: { role: HouseholdRole }) {
     setBusy(true)
     setError(null)
     try {
-      await revokeAll()
+      await revokeInvites(household.id, role)
       setCode(null)
-      await refresh()
     } catch (cause) {
       setError(describeFirestoreError(cause, 'revoke the invite'))
     } finally {
@@ -466,7 +463,7 @@ function InvitePanel({ role }: { role: HouseholdRole }) {
               disabled={busy}
               className="min-h-11 rounded-xl border border-edge px-4 transition active:scale-[0.98] disabled:opacity-50 font-semibold bg-card"
             >
-              Revoke
+              {busy ? 'Revoking…' : 'Revoke'}
             </button>
           </div>
           <p className="text-sm text-ink-soft">
@@ -476,6 +473,7 @@ function InvitePanel({ role }: { role: HouseholdRole }) {
         </div>
       )}
 
+      <StillWorking busy={busy} note={code ? 'The link works until this is done.' : undefined} />
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
           {error}
@@ -542,6 +540,7 @@ function KitchenNameEditor() {
           {busy ? 'Saving…' : saved ? 'Saved' : 'Save'}
         </button>
       </div>
+      <StillWorking busy={busy} />
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
           {error}
@@ -611,6 +610,7 @@ function NameEditor() {
           {busy ? 'Saving…' : saved ? 'Saved' : 'Save'}
         </button>
       </div>
+      <StillWorking busy={busy} />
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
           {error}
@@ -757,8 +757,10 @@ export default function SettingsPage() {
 
         {youAreMember && (
           <section className="space-y-3">
-            <InvitePanel role="member" />
-            <InvitePanel role="friend" />
+            {/* A fresh panel per kitchen: one must never show, or claim to
+                revoke, another's link. */}
+            <InvitePanel key={`${household.id} member`} role="member" />
+            <InvitePanel key={`${household.id} friend`} role="friend" />
           </section>
         )}
 

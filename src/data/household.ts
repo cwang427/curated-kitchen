@@ -67,6 +67,7 @@ export async function ensureUserAndHousehold(
   user: User,
 ): Promise<{ profile: UserProfile; household: Household }> {
   const userRef = doc(db, 'users', user.uid)
+  const starterRef = doc(db, 'households', `hh_${user.uid.slice(0, 12)}`)
   const snapshot = await getDoc(userRef)
 
   const stored = snapshot.exists() ? toProfile(user.uid, snapshot.data()) : null
@@ -89,34 +90,39 @@ export async function ensureUserAndHousehold(
       existing.photoURL !== identity.photoURL
     if (stale) await updateDoc(userRef, identity)
 
-    const householdId = existing.defaultHouseholdId ?? existing.householdIds[0] ?? null
-    if (householdId) {
-      try {
-        const householdSnapshot = await getDoc(doc(db, 'households', householdId))
-        if (householdSnapshot.exists()) {
-          const data = householdSnapshot.data()
-          // Versions before 0.57.2 kept the newest invite code here, where
-          // guests can read it; the first member to open the app clears it.
-          if (data.inviteCode && data.memberUids?.includes(user.uid)) {
-            updateDoc(householdSnapshot.ref, { inviteCode: null }).catch(() => {})
-          }
-          return {
-            profile: { ...existing, ...identity },
-            household: toHousehold(householdSnapshot.id, data),
-          }
-        }
-      } catch {
-        // Lost access — e.g. removed from the household by its owner. Fall
-        // through and land this user in a fresh solo kitchen rather than an
-        // error screen; their profile's household list is rewritten below.
+    // The active kitchen — or, if you were removed from it or it's gone, the
+    // next one you still have: the rest of your list, then your starter kitchen.
+    const wanted = [existing.defaultHouseholdId, ...existing.householdIds, starterRef.id]
+    for (const id of new Set(wanted.filter((id) => id !== null))) {
+      const householdSnapshot = await getDoc(doc(db, 'households', id)).catch((cause) => {
+        // Only "not allowed" means there's no kitchen for you here. No answer
+        // (a dropped connection) must never be taken for that: it used to
+        // write a new starter kitchen over the old one's name and your list.
+        if ((cause as { code?: string }).code === 'permission-denied') return null
+        throw cause
+      })
+      if (!householdSnapshot?.exists()) continue
+
+      const data = householdSnapshot.data()
+      // Versions before 0.57.2 kept the newest invite code here, where
+      // guests can read it; the first member to open the app clears it.
+      if (data.inviteCode && data.memberUids?.includes(user.uid)) {
+        updateDoc(householdSnapshot.ref, { inviteCode: null }).catch(() => {})
       }
+      const profile = { ...existing, ...identity }
+      if (id !== existing.defaultHouseholdId) {
+        await switchHousehold(user.uid, id)
+        profile.defaultHouseholdId = id
+        profile.householdIds = [...new Set([...profile.householdIds, id])]
+      }
+      return { profile, household: toHousehold(id, data) }
     }
-    // Profile exists but its household is gone or unreadable — make a fresh one.
+    // Profile exists but none of its households do — make a fresh one.
   }
 
   // The rules require ownerUid == uid and memberUids == [uid] at creation,
   // so a new household always starts as a household of one.
-  const householdRef = doc(db, 'households', `hh_${user.uid.slice(0, 12)}`)
+  const householdRef = starterRef
   const householdData = {
     name: defaultHouseholdName(identity.displayName),
     ownerUid: user.uid,
@@ -284,7 +290,10 @@ export async function createHousehold(uid: string, name: string): Promise<string
 
 /** Point the app at a different kitchen the user already belongs to. */
 export async function switchHousehold(uid: string, householdId: string): Promise<void> {
-  await updateDoc(doc(db, 'users', uid), { defaultHouseholdId: householdId })
+  await updateDoc(doc(db, 'users', uid), {
+    defaultHouseholdId: householdId,
+    householdIds: arrayUnion(householdId),
+  })
 }
 
 /*

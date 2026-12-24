@@ -7,7 +7,7 @@
 # green when they match, red (with what's different) when they don't.
 #
 # Owner-only by construction: it uses the repo's FIREBASE_SERVICE_ACCOUNT
-# secret (the same one the recipe backup uses) and only READS the rules.
+# secret and only READS the rules.
 name: Check Firestore rules
 
 on:
@@ -32,7 +32,7 @@ jobs:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           if [ -z "$SA" ]; then
-            echo "::error::Missing the FIREBASE_SERVICE_ACCOUNT secret (the recipe backup uses it too)."
+            echo "::error::Missing the FIREBASE_SERVICE_ACCOUNT secret."
             exit 1
           fi
 

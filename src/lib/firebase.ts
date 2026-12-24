@@ -2,6 +2,8 @@ import { initializeApp } from 'firebase/app'
 import { firebaseConfig } from './firebaseConfig'
 import { getAuth } from 'firebase/auth'
 import {
+  disableNetwork,
+  enableNetwork,
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
@@ -19,3 +21,13 @@ export const auth = getAuth(app)
 export const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 })
+
+/**
+ * Drop a connection that has stopped answering and open a new one. Anything
+ * waiting to be saved is kept and sent again; a read in progress ends as if
+ * offline, so whoever needs the server's own answer has to ask once more.
+ */
+export async function reconnect(): Promise<void> {
+  await disableNetwork(db)
+  await enableNetwork(db)
+}

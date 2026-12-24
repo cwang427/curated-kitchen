@@ -9,8 +9,9 @@ export async function createInvite(
   await new Promise((r) => setTimeout(r, 300))
   return `${role.toUpperCase()}-demo${++counter}-abcdEF123456`
 }
-export async function revokeInvite(): Promise<void> {
-  await new Promise((r) => setTimeout(r, 200))
+export async function revokeInvites(): Promise<void> {
+  // ?slow keeps it waiting, to check what the panel says meanwhile.
+  await new Promise((r) => setTimeout(r, new URLSearchParams(window.location.search).has('slow') ? 60_000 : 200))
 }
 export async function joinByCode(): Promise<{ householdId: string; role: HouseholdRole }> {
   return { householdId: 'hh_demo', role: 'member' }

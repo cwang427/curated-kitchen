@@ -40,7 +40,7 @@ confusion:
 - **App code → automatic.** Every push to the live branch runs
   `.github/workflows/deploy.yml` (typecheck → validate recipes → build →
   GitHub Pages). ~2 min, push to live. Nothing manual (a push of only
-  `**.md`, `worker/**` or `backups/**` doesn't redeploy the app).
+  `**.md` or `worker/**` doesn't redeploy the app).
 - **`firestore.rules` → MANUAL.** Rules do **not** deploy with the app. After
   any commit that changes `firestore.rules`, the owner must re-publish them:
   **Firebase console → Firestore Database → Rules → paste → Publish** (or
@@ -48,8 +48,8 @@ confusion:
   `firestore.rules`, tell the owner to re-publish, every time.** To confirm a
   re-publish took: **Actions › Check Firestore rules › Run workflow**
   (`.github/workflows/check-rules.yml` → `npm run check:rules`,
-  `scripts/check-rules.ts`): it reads the LIVE rules with the backup's
-  service account and compares them with the branch's `firestore.rules`
+  `scripts/check-rules.ts`): it reads the LIVE rules with this repo's
+  `FIREBASE_SERVICE_ACCOUNT` secret and compares them with the branch's `firestore.rules`
   (ignoring line endings / trailing spaces) — green when they match, red with
   where they differ. It also runs on a push that changes the check itself;
   Claude can trigger it and read its log via the GitHub tools.
@@ -77,9 +77,7 @@ confusion:
   **manual-only** ("Restore recipes from archive"), runs **without `--prune`**,
   and is for disaster recovery — running it re-seeds from the archive and would
   overwrite in-app edits to any recipe whose slug matches an archived file, so
-  reach for it only to recover a lost kitchen. (Follow-up idea if a live backup
-  is wanted: reverse the direction — a scheduled Firestore→`recipes/*.json`
-  snapshot that never overwrites live edits.) Editing a recipe in the app marks
+  reach for it only to recover a lost kitchen. Editing a recipe in the app marks
   it `origin: 'app'`; deleting one is now permanent (nothing re-creates it).
 - **Recipe backup → a separate PRIVATE repo, `cwang427/curated-kitchen-backup`**
   (v0.59). It saves recipes **and their photos**, weekly and on demand, from every
@@ -90,13 +88,11 @@ confusion:
   app stays saved. Its code reads the recipe shape directly (`cover.photo`,
   `steps[].images`, the `photos` collection), so **change it too if where photos
   are kept changes**; `npm test` there runs it against a pretend database.
-  - **The old backup here** (`.github/workflows/backup-recipes.yml` →
-    `backups/recipes/`, one kitchen, no photos, publicly readable) keeps running
-    only until the private one has had a green run; then delete the workflow,
-    `scripts/backup-recipes.ts`, its npm script, and `backups/`.
-  - **`KITCHEN_HOUSEHOLD_ID` also tells the app where friends' feedback goes**
+  - **This repo's `KITCHEN_HOUSEHOLD_ID` variable tells the app where friends'
+    feedback goes**
     (`deploy.yml` passes it to the build as `VITE_FEEDBACK_KITCHEN`; only that
-    kitchen's owner can read it), so it stays when the old backup goes.
+    kitchen's owner can read it), so keep it. (The old
+    public backup, which also used it, was removed in v0.59.1.)
 - **Recipe import Worker → MANUAL (Cloudflare, one-time).** The `worker/`
   Cloudflare Worker powers "Add a recipe" imports and has **two routes**:
   - **`/url` (FREE) — paste a link.** The app can't fetch another site directly
@@ -593,6 +589,22 @@ the phone had no saved copy of was silently left out until Settings was
 reopened (a friend saw only their active kitchen). Now every kitchen shows as
 soon as it answers, with "Loading 1 more kitchen…" meanwhile.
 
+**No answer is not "no"** (v0.59.1). An iPhone lets the app's connection die
+while it's in the background, yet it still looks open, and Firestore waits ~45 s
+before giving up on it: Revoke seemed to do nothing, and worse, a dropped
+connection while loading your kitchen was taken for "you were removed", which
+wrote a fresh starter kitchen over your own kitchen's name and your kitchen
+list. So:
+- Only `permission-denied` means someone lost access (`ensureUserAndHousehold`,
+  which then opens the next kitchen they still have). Anything else is retried.
+- A button that waits for the server says what it's doing ("Revoking…") and has
+  a `StillWorking` (`src/components/StillWorking.tsx`) under it: after 5 s it
+  says so and opens a fresh connection (`reconnect`).
+- Never say something is revoked, or removed for others, before the server has.
+  For groceries it's the reverse: an item goes on the phone's list at once and
+  is sent later, since shops have no signal (`addToList`).
+- `npm run test:connection` breaks the connection on purpose to check all this.
+
 **Invite codes and profiles can be fetched but not listed** (v0.57.2): you must
 already know the code or the id, and only a member may list invites, for their
 own kitchen. In a rule, `allow read` means `get` **and** `list` — write the two
@@ -659,6 +671,11 @@ bump (0.x.0) per shipped feature, patch (0.x.y) for fixes.
   write, members + guests read), the "made it" + score records on profiles
   (you write only your own; merges touch only that recipe), and `feedback`
   (anyone sends as themselves; only the main kitchen's owner reads).
+- `npm run test:connection` — after touching sign-in, `src/data/household.ts`,
+  `src/data/invites.ts`, `src/data/grocery.ts` or anything that waits on the
+  database: the real app in a real browser over a connection that dies, drops or
+  isn't there (`scripts/connection/`, ~45 s; `--scenario=shop` for one). Needs
+  Java and Playwright, which Claude's cloud sessions have; not run by CI.
 - `npm run test:import` / `npm run test:text` / `npm run test:grocery` /
   `npm run test:steps` / `npm run test:auth` / `npm run test:draft` /
   `npm run test:cook` / `npm run test:ai` / `npm run test:units` /
@@ -1037,8 +1054,7 @@ collection (`src/data/feedback.ts`, pure bits in `src/lib/feedback.ts`,
 `src/components/Feedback.tsx`) — the owner chose a private inbox over GitHub
 Issues because **the repo is public** and issues would be readable by anyone.
 **"The app's owner" is the owner of its main kitchen**: the deploy passes the
-repo's existing `KITCHEN_HOUSEHOLD_ID` variable (the one the weekly backup
-uses) into the build as `VITE_FEEDBACK_KITCHEN`; every message is addressed
+repo's `KITCHEN_HOUSEHOLD_ID` variable into the build as `VITE_FEEDBACK_KITCHEN`; every message is addressed
 to that kitchen, and the rules let only its **owner** read, tick off or delete
 one (not a member, not the sender) — so nobody looks up an account id. Anyone
 signed in can send, as themselves, ≤2,000 characters, marked not-done,

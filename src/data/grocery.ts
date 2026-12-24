@@ -4,6 +4,7 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  getDocsFromCache,
   onSnapshot,
   serverTimestamp,
   setDoc,
@@ -93,19 +94,32 @@ export function useGroceryList(householdId: string | null): GroceryState {
   return { items, loading, error }
 }
 
-/** Add recipe ingredients (or any additions), merging by canonical + unit. */
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+/** The list right now — or, in a shop with no signal, as this phone last saw it. */
+async function readItems(householdId: string) {
+  const items = itemsRef(householdId)
+  return (await Promise.race([getDocs(items), wait(2000).then(() => getDocsFromCache(items))])).docs
+}
+
+/**
+ * Add recipe ingredients (or any additions), merging by canonical + unit.
+ * With no signal it still works: the items show on this phone's list and are
+ * sent when there's a connection, so nothing here waits long for an answer.
+ */
 export async function addToList(
   householdId: string,
   uid: string,
   additions: Addition[],
 ): Promise<{ created: number; updated: number }> {
   if (additions.length === 0) return { created: 0, updated: 0 }
-  await ensureList(householdId)
+  // Goes out before the items (writes are sent in order), without waiting.
+  const listReady = ensureList(householdId)
+  listReady.catch(() => {}) // Reported with the items, below.
 
   // Read the current items so the merge sees what's already there. The list is
   // small, so a one-off read is fine and avoids racing the live snapshot.
-  const snapshot = await getDocs(itemsRef(householdId))
-  const existing = snapshot.docs.map((d) => toItem(d.id, d.data()))
+  const existing = (await readItems(householdId)).map((d) => toItem(d.id, d.data()))
   const plan = planMerge(existing, additions)
 
   const batch = writeBatch(db)
@@ -131,7 +145,8 @@ export async function addToList(
       updatedAt: serverTimestamp(),
     })
   }
-  await batch.commit()
+  // On this phone's list already. A moment for a refusal to come back, no more.
+  await Promise.race([Promise.all([listReady, batch.commit()]), wait(2000)])
   return { created: plan.creates.length, updated: plan.updates.length }
 }
 
@@ -145,8 +160,7 @@ export async function removeItem(householdId: string, itemId: string): Promise<v
 
 /** Remove everything already checked off — a one-tap tidy after shopping. */
 export async function clearChecked(householdId: string): Promise<number> {
-  const snapshot = await getDocs(itemsRef(householdId))
-  const checked = snapshot.docs.filter((d) => d.data().checked === true)
+  const checked = (await readItems(householdId)).filter((d) => d.data().checked === true)
   if (checked.length === 0) return 0
   const batch = writeBatch(db)
   for (const d of checked) batch.delete(d.ref)

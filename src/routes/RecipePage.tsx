@@ -8,6 +8,7 @@ import AddToListSheet from '../components/AddToListSheet'
 import CopyRecipeSheet from '../components/CopyRecipeSheet'
 import IngredientList from '../components/IngredientList'
 import ScaleControl from '../components/ScaleControl'
+import { StillWorking } from '../components/StillWorking'
 import StepList from '../components/StepList'
 import { useAuth } from '../auth/AuthProvider'
 import HeartIcon from '../components/HeartIcon'
@@ -49,6 +50,21 @@ export default function RecipePage() {
   const [showCopy, setShowCopy] = useState(false)
   const [showMore, setShowMore] = useState(false)
   const [approving, setApproving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+
+  // A deleted recipe is gone from this phone at once, before the server
+  // answers: say so, rather than "Recipe not found".
+  if (deleting) {
+    return (
+      <div className="min-h-dvh">
+        <AppHeader title={null} back />
+        <div className="mt-16 px-4 text-center">
+          <p className="text-ink-soft">Deleting…</p>
+          <StillWorking busy />
+        </div>
+      </div>
+    )
+  }
 
   if (loading) {
     return (
@@ -115,11 +131,13 @@ export default function RecipePage() {
       ? `Delete “${recipe.title}”? It won’t be added to your kitchen.`
       : `Delete “${recipe.title}”? This can’t be undone.`
     if (!confirm(question)) return
+    setDeleting(true)
     try {
       await deleteRecipe(recipe.slug)
       // Up to the kitchen, not a new page: a swipe mustn't land on the deleted recipe.
       goUp()
     } catch (cause) {
+      setDeleting(false)
       alert(describeFirestoreError(cause, 'delete the recipe'))
     }
   }
@@ -337,7 +355,7 @@ export default function RecipePage() {
       )}
 
       {inReview && (
-        <BottomBar>
+        <BottomBar status={<StillWorking busy={approving} className="mb-2" />}>
           <button
             type="button"
             onClick={onDelete}
@@ -372,10 +390,13 @@ const HEADING = 'font-serif text-[1.375rem] font-semibold leading-7'
 const BAR_BUTTON = 'grid h-14 flex-1 place-items-center rounded-xl text-center font-semibold transition active:scale-[0.99] disabled:opacity-60'
 
 /** The buttons pinned under a recipe, within thumb's reach. */
-function BottomBar({ children }: { children: ReactNode }) {
+function BottomBar({ children, status }: { children: ReactNode; status?: ReactNode }) {
   return (
     <div className="pad-safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-line bg-paper pt-3">
-      <div className="mx-auto mb-1 flex max-w-3xl gap-3 px-4">{children}</div>
+      <div className="mx-auto mb-1 max-w-3xl px-4">
+        {status}
+        <div className="flex gap-3">{children}</div>
+      </div>
     </div>
   )
 }

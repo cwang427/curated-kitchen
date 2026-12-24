@@ -1,3 +1,9 @@
+/** The database couldn't be reached: no answer either way, so try again. */
+export function isNoConnection(cause: unknown): boolean {
+  const code = (cause as { code?: string })?.code ?? ''
+  return code.includes('unavailable') || code.includes('deadline-exceeded') || code === 'auth/network-request-failed'
+}
+
 /**
  * Turn a Firestore/Auth failure into a message for whoever is cooking: what
  * didn't happen, and what to do next. Friends read these, so no developer
@@ -14,11 +20,7 @@ export function describeFirestoreError(cause: unknown, action: string): string {
   if (code.includes('unauthenticated')) {
     return `You’ve been signed out. Sign in again to ${action}.`
   }
-  if (
-    code.includes('unavailable') ||
-    code.includes('deadline-exceeded') ||
-    code === 'auth/network-request-failed'
-  ) {
+  if (isNoConnection(cause)) {
     return `No connection, so we couldn’t ${action}. Check your signal and try again.`
   }
   // The code (not the raw message) — short enough to read out to someone.

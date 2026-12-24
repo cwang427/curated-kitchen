@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type ReactNode } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { createRecipeInHousehold, updateRecipe } from '../data/recipes'
 import { compressToDataUrl, createPhoto, makeCoverThumb, photoSrc, prepareForCrop, usePhotoUrls } from '../data/photos'
+import { StillWorking } from './StillWorking'
 import PhotoCropper from './PhotoCropper'
 import { parseRecipe } from '../lib/recipeSchema'
 import { slugify } from '../lib/importRecipe'
@@ -525,6 +526,7 @@ export default function RecipeEditor({
             {error}
           </p>
         )}
+        <StillWorking busy={saving} after={15000} className="mx-auto mb-2 max-w-3xl" />
         <div className="mx-auto flex max-w-3xl gap-3">
           <button
             type="button"

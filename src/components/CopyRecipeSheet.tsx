@@ -6,6 +6,7 @@ import { useHouseholds } from '../data/household'
 import { carryCooked, useMyCooked } from '../data/cooked'
 import { describeFirestoreError } from '../lib/errors'
 import { CloseIcon } from './Icons'
+import { StillWorking } from './StillWorking'
 import type { Household, Recipe } from '../lib/types'
 
 /**
@@ -22,7 +23,8 @@ export default function CopyRecipeSheet({
 }) {
   const { user, profile } = useAuth()
   const cooked = useMyCooked()
-  const [busy, setBusy] = useState(false)
+  const [copyingTo, setCopyingTo] = useState<string | null>(null)
+  const busy = copyingTo !== null
   const [error, setError] = useState<string | null>(null)
   const [copiedTo, setCopiedTo] = useState<string | null>(null)
   // Kitchens that already hold a copy of this recipe's lineage → the existing
@@ -74,7 +76,7 @@ export default function CopyRecipeSheet({
     ) {
       return
     }
-    setBusy(true)
+    setCopyingTo(k.id)
     setError(null)
     try {
       const copySlug = await copyRecipeToHousehold(recipe, k.id, user.uid)
@@ -86,7 +88,7 @@ export default function CopyRecipeSheet({
     } catch (cause) {
       setError(describeFirestoreError(cause, 'copy the recipe'))
     } finally {
-      setBusy(false)
+      setCopyingTo(null)
     }
   }
 
@@ -161,9 +163,9 @@ export default function CopyRecipeSheet({
                         {k.memberUids.length + k.friendUids.length > 1 ? 'Shared' : 'Personal'}
                       </span>
                     </span>
-                    {dupes[k.id] && (
+                    {(copyingTo === k.id || dupes[k.id]) && (
                       <span className="ml-auto shrink-0 text-sm text-ink-soft">
-                        Already copied
+                        {copyingTo === k.id ? 'Copying…' : 'Already copied'}
                       </span>
                     )}
                     <svg viewBox="0 0 24 24" className="size-5 shrink-0 text-ink-faint" fill="none" aria-hidden="true">
@@ -173,6 +175,8 @@ export default function CopyRecipeSheet({
                 </li>
               ))}
             </ul>
+            {/* A copy brings its photos, so it can take a while. */}
+            <StillWorking busy={busy} after={15000} className="px-4 pt-2" />
             {error && (
               <p role="alert" className="px-4 pt-2 text-sm text-red-600 dark:text-red-400">
                 {error}

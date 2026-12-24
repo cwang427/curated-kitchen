@@ -17,7 +17,7 @@ import {
 import { auth } from '../lib/firebase'
 import { ensureUserAndHousehold } from '../data/household'
 import { describeResetError, describeSignInError } from '../lib/authErrors'
-import { describeFirestoreError } from '../lib/errors'
+import { describeFirestoreError, isNoConnection } from '../lib/errors'
 import type { Household, UserProfile } from '../lib/types'
 
 interface AuthState {
@@ -47,7 +47,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    return onAuthStateChanged(auth, async (nextUser) => {
+    let stop = () => {}
+    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
+      stop()
       setUser(nextUser)
 
       if (!nextUser) {
@@ -57,19 +59,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
 
-      try {
-        const result = await ensureUserAndHousehold(nextUser)
-        setProfile(result.profile)
-        setHousehold(result.household)
-        setError(null)
-      } catch (cause) {
-        // A permission error here almost always means firestore.rules hasn't
-        // been published yet; describeFirestoreError says exactly that.
-        setError(describeFirestoreError(cause, 'load your kitchen'))
-      } finally {
+      let live = true
+      let retry: ReturnType<typeof setTimeout> | undefined
+      stop = () => {
+        live = false
+        clearTimeout(retry)
+      }
+      const load = async () => {
+        try {
+          const result = await ensureUserAndHousehold(nextUser)
+          if (!live) return
+          setProfile(result.profile)
+          setHousehold(result.household)
+          setError(null)
+        } catch (cause) {
+          if (!live) return
+          if (isNoConnection(cause)) {
+            // Nobody has to reopen the app: it carries on when there's signal.
+            setError('No connection. Your kitchen will open as soon as you’re back online.')
+            retry = setTimeout(load, 3000)
+          } else {
+            // Not allowed, here, almost always means firestore.rules hasn't
+            // been published yet (Actions › Check Firestore rules).
+            setError(describeFirestoreError(cause, 'load your kitchen'))
+          }
+        }
         setLoading(false)
       }
+      void load()
     })
+    return () => {
+      stop()
+      unsubscribe()
+    }
   }, [])
 
   const signIn = useCallback(async (email: string, password: string) => {

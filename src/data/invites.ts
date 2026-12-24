@@ -5,12 +5,14 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
   where,
 } from 'firebase/firestore'
+import { isNoConnection } from '../lib/errors'
 import { db } from '../lib/firebase'
 import type { HouseholdRole, Invite } from '../lib/types'
 
@@ -60,26 +62,36 @@ export async function createInvite(
   return code
 }
 
-export async function revokeInvite(code: string): Promise<void> {
-  await deleteDoc(doc(db, 'invites', code))
+/**
+ * Revoke every link of a role, not just the one on screen: an older one still
+ * out there would let someone in. Which ones exist must come from the server —
+ * this phone's saved copy can be missing some — and it only returns once the
+ * server has removed them, so "revoked" is never said early.
+ */
+export async function revokeInvites(householdId: string, role: HouseholdRole): Promise<void> {
+  const ask = () => getDocsFromServer(invitesOf(householdId, role))
+  const existing = await ask().catch((cause) => {
+    // Cut short by a reconnect (see StillWorking): ask again on the new one.
+    if (isNoConnection(cause)) return ask()
+    throw cause
+  })
+  await Promise.all(existing.docs.map((invite) => deleteDoc(invite.ref)))
 }
+
+/** The householdId filter must stay: the rules allow one household at a time. */
+const invitesOf = (householdId: string, role: HouseholdRole) =>
+  query(collection(db, 'invites'), where('householdId', '==', householdId), where('role', '==', role))
 
 /**
  * The invites currently outstanding for a household, of a given role. Used so
  * Settings can show the live link again after the app is reopened, rather than
- * only right after minting it. The rules let only a member list them, and only
- * for one household at a time — so the householdId filter must stay.
+ * only right after minting it. The rules let only a member list them.
  */
 export async function listInvites(
   householdId: string,
   role: HouseholdRole,
 ): Promise<Invite[]> {
-  const q = query(
-    collection(db, 'invites'),
-    where('householdId', '==', householdId),
-    where('role', '==', role),
-  )
-  const snapshot = await getDocs(q)
+  const snapshot = await getDocs(invitesOf(householdId, role))
   return snapshot.docs.map((d) => {
     const data = d.data()
     return {

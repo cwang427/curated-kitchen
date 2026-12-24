@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import AppHeader from '../components/AppHeader'
 import { useAuth } from '../auth/AuthProvider'
+import { describeFirestoreError } from '../lib/errors'
 import { addToList, clearChecked, removeItem, toggleItem, useGroceryList } from '../data/grocery'
 import { categoryLabel, formatGroceryAmount, formatGroceryName, groupByAisle, parseQuickAdd } from '../lib/grocery'
 import { GROCERY_CATEGORIES, type GroceryCategory, type GroceryItem } from '../lib/types'
@@ -52,6 +53,7 @@ export default function GroceryListPage() {
   // Once you pick an aisle by hand, stop auto-guessing it from the text.
   const [aisleTouched, setAisleTouched] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [addError, setAddError] = useState<string | null>(null)
 
   const parsed = useMemo(() => parseQuickAdd(name), [name])
 
@@ -70,11 +72,14 @@ export default function GroceryListPage() {
     event.preventDefault()
     if (!parsed || adding) return
     setAdding(true)
+    setAddError(null)
     try {
       // Use the parsed quantity/unit/name, with the (possibly overridden) aisle.
       await addToList(householdId, user.uid, [{ ...parsed, category }])
       setName('')
       setAisleTouched(false)
+    } catch (cause) {
+      setAddError(describeFirestoreError(cause, 'add that'))
     } finally {
       setAdding(false)
     }
@@ -104,9 +109,14 @@ export default function GroceryListPage() {
               disabled={!parsed || adding}
               className="min-h-12 shrink-0 rounded-xl bg-accent px-5 font-semibold text-white transition active:scale-[0.98] disabled:opacity-50 dark:text-stone-900"
             >
-              Add
+              {adding ? 'Adding…' : 'Add'}
             </button>
           </div>
+          {addError && (
+            <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
+              {addError}
+            </p>
+          )}
 
           {parsed && (
             <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-ink-soft">
