@@ -1,7 +1,7 @@
 {
   "name": "curated-kitchen",
   "private": true,
-  "version": "0.59.2",
+  "version": "0.60.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -31,6 +31,7 @@
     "test:worker": "tsx scripts/test-worker.ts",
     "test:queue": "tsx scripts/test-queue.ts",
     "test:push": "tsx scripts/test-push.ts",
+    "test:moved": "tsx scripts/test-moved.ts",
     "archive:login": "node scripts/archive-login.mjs"
   },
   "dependencies": {

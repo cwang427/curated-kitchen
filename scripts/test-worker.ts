@@ -685,6 +685,32 @@ const res = await worker.fetch(
 check("Google's key server down → 503 with CORS, not a crash", res.status === 503 && res.headers.get('Access-Control-Allow-Origin') !== null, res.status)
 
 // ---------------------------------------------------------------------------
+section('which web addresses may call it')
+{
+  const allowedFor = async (from: string, allowed?: string, method = 'OPTIONS') => {
+    const r = await worker.fetch(new Request('https://w.example/queue/list', { method, headers: { Origin: from } }), {
+      ...env,
+      ...(allowed === undefined ? {} : { ALLOWED_ORIGIN: allowed }),
+    } as never)
+    return { status: r.status, origin: r.headers.get('Access-Control-Allow-Origin'), vary: r.headers.get('Vary') }
+  }
+  const both = 'https://old.example, https://new.example'
+  const old = await allowedFor('https://old.example', both)
+  const moved = await allowedFor('https://new.example', both)
+  check('two addresses listed: the old one may call it', old.status === 204 && old.origin === 'https://old.example', old)
+  check('…and so may the new one', moved.status === 204 && moved.origin === 'https://new.example', moved)
+  check('…each answer is marked as that address’s own (Vary: Origin)', old.vary === 'Origin' && moved.vary === 'Origin', { old, moved })
+  const refused = await allowedFor('https://new.example', both, 'POST')
+  check('…errors too, so the app can read them (401 with CORS)', refused.status === 401 && refused.origin === 'https://new.example', refused)
+  const stranger = await allowedFor('https://stranger.example', both)
+  check('an address not listed may not', stranger.origin !== 'https://stranger.example' && stranger.origin !== '*', stranger)
+  const lookalike = await allowedFor('https://new.example.evil.example', both)
+  check('…nor one that only starts the same', lookalike.origin !== 'https://new.example.evil.example', lookalike)
+  const single = await allowedFor('https://old.example', 'https://old.example')
+  check('one address listed still works', single.origin === 'https://old.example', single)
+}
+
+// ---------------------------------------------------------------------------
 section('progress, as it happens')
 {
   resetForTests({}, 0.01)

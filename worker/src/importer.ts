@@ -28,6 +28,7 @@ export interface QueueNamespace {
 
 export interface Env {
   FIREBASE_PROJECT_ID: string
+  /** The app's web address, or several with commas between (while it moves). */
   ALLOWED_ORIGIN?: string
   // AI import (paste text / a photo). The free /url route needs none of these.
   // Preferred: Google Gemini's FREE tier — set GEMINI_API_KEY (a secret) and the
@@ -230,9 +231,17 @@ Rules:
 - "tags" come ONLY from this list: ${TAG_GROUPS.map((g) => `${g.label.toLowerCase()}: ${g.tags.join(', ')}`).join('; ')}. Pick the course (a main dish is "mains"), the cuisine (a regional style counts as its country — Roman is "italian", Sichuan is "chinese"), the kind of dish if it's one of those, "vegetarian"/"vegan"/"pescatarian"/"gluten-free"/"dairy-free" only when the whole recipe qualifies, and an occasion only if the recipe says so. Usually 2–4 tags. Never tag ingredients (beef, pork), methods (braise), or equipment (pressure cooker) — search already finds those.
 - If the input clearly isn't a recipe, set not_a_recipe true and leave ingredients/steps empty.`
 
+/** Which address to answer: the caller's own when it's on the list (a browser
+ * accepts only one, and only its own), else the first, which refuses it. */
+function allowedOrigin(env: Env, caller: string | null = null): string {
+  const allowed = (env.ALLOWED_ORIGIN || 'https://cwang427.github.io').split(',').map((address) => address.trim())
+  return caller !== null && allowed.includes(caller) ? caller : allowed[0]
+}
+
 function corsHeaders(origin: string): Record<string, string> {
   return {
     'Access-Control-Allow-Origin': origin,
+    Vary: 'Origin',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Max-Age': '86400',
@@ -2022,7 +2031,7 @@ export async function importJob(
   report: Progress = quiet,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   useEnv(env)
-  const origin = env.ALLOWED_ORIGIN || 'https://cwang427.github.io'
+  const origin = allowedOrigin(env)
   const res =
     'url' in job
       ? await handleLink(job.url, env, origin, 'queue', report)
@@ -2056,7 +2065,7 @@ function streamed(origin: string, run: (report: Progress) => Promise<Response>):
 
 export const worker = {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const origin = env.ALLOWED_ORIGIN || 'https://cwang427.github.io'
+    const origin = allowedOrigin(env, request.headers.get('Origin'))
     useEnv(env)
 
     if (request.method === 'OPTIONS') {

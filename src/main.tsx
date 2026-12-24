@@ -19,16 +19,18 @@ if (!isConfigured) {
     import('react-router-dom'),
     import('./App'),
     import('./auth/AuthProvider'),
-  ]).then(([{ BrowserRouter }, { default: App }, { AuthProvider }]) => {
+    import('./components/Moved'),
+  ]).then(([{ BrowserRouter }, { default: App }, { AuthProvider }, { default: Moved }]) => {
     root.render(
       <StrictMode>
-        {/* BASE_URL carries the GitHub Pages subpath, so routes resolve
-            correctly at /curated-kitchen/ and at a custom domain alike. */}
+        {/* BASE_URL is / on Cloudflare and /curated-kitchen/ on GitHub Pages,
+            so routes resolve correctly at both. */}
         <BrowserRouter basename={import.meta.env.BASE_URL}>
           <AuthProvider>
             <App />
           </AuthProvider>
         </BrowserRouter>
+        <Moved />
       </StrictMode>,
     )
   })

@@ -41,6 +41,27 @@ confusion:
   `.github/workflows/deploy.yml` (typecheck → validate recipes → build →
   GitHub Pages). ~2 min, push to live. Nothing manual (a push of only
   `**.md` or `worker/**` doesn't redeploy the app).
+- **Moving to Cloudflare Pages (v0.60), so the repo can go private.** GitHub's
+  free plan only publishes public repos. Until everyone has switched, the same
+  live branch publishes twice: GitHub Pages as above, and Cloudflare Pages, which
+  runs `scripts/build-cloudflare.sh` (same checks; the app sits at `/`, not
+  `/curated-kitchen/`; it needs `VITE_FEEDBACK_KITCHEN` set in Cloudflare and
+  refuses to build without it). Cloudflare's free plan has 500 builds a month and
+  no path filter by default, so start the commit message of a push of only
+  `**.md` or `worker/**` with `[CF-Pages-Skip]`. In order:
+  1. **When the new address is known:** add it to `ALLOWED_ORIGIN` in
+     `worker/wrangler.toml` (comma-separated, old one first), and put it in
+     `APP_URL` (`worker/src/notify.ts`) and `APP_UA` (`worker/src/importer.ts`).
+     The owner redeploys the Worker; until then imports fail at the new address.
+  2. **When the owner has tried it:** set `NEW_ADDRESS` in `src/lib/moved.ts`. The
+     old address then shows "Curated Kitchen has a new address"
+     (`src/components/Moved.tsx`; `npm run test:moved`).
+  3. **When friends have switched:** the owner makes the repo private, which takes
+     the old site down. A phone still on the old app keeps its saved copy, notice
+     included; links to the old address, invites too, stop working. Then delete
+     `deploy.yml`, the `/curated-kitchen/` base and the `404.html` copy in
+     `vite.config.ts`, and the old address in `ALLOWED_ORIGIN`, and fix the lines
+     here that say this repo is public.
 - **`firestore.rules` → MANUAL.** Rules do **not** deploy with the app. After
   any commit that changes `firestore.rules`, the owner must re-publish them:
   **Firebase console → Firestore Database → Rules → paste → Publish** (or
@@ -670,6 +691,8 @@ download it. Delete the override when `firebase` goes to 13.5.1 or later.
   `worker/src/notify.ts`: Web Push encryption against RFC 8291's worked
   example, VAPID, and the Notifier (devices, timers ringing on its alarm,
   the clock correction, what it refuses).
+- `npm run test:moved` — after touching `src/lib/moved.ts`: who sees the "new
+  address" notice, and that its link keeps the screen and an invite's code.
 - `npm run test:rules` — after any `firestore.rules` change. Runs ~100
   allow/deny assertions against the Firestore emulator (needs Java; first run
   downloads the CLI + emulator), including the `photos` collection (members

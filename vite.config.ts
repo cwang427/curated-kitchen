@@ -6,21 +6,21 @@ import { fileURLToPath, URL } from 'node:url'
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 
-// GitHub Pages serves a project site from /<repo>/. Override with
-// BASE_PATH=/ when deploying to a custom domain or Firebase Hosting.
+// GitHub Pages serves a project site from /<repo>/. Cloudflare Pages serves it
+// from the top of its own address, so scripts/build-cloudflare.sh sets BASE_PATH=/.
 const base = process.env.BASE_PATH ?? '/curated-kitchen/'
 
 // A build stamp so Settings can show which version is running and whether a
 // newer one has been deployed. The commit comes from git (available in the CI
-// checkout); it falls back to 'local' for a plain `npm run build`.
+// checkout), else from Cloudflare; 'local' only for a build outside both.
 function buildInfo(): { version: string; commit: string; time: string } {
-  let commit = 'local'
+  let commit = process.env.CF_PAGES_COMMIT_SHA?.slice(0, 7) || 'local'
   try {
     commit = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
       .toString()
       .trim()
   } catch {
-    // No git (e.g. a tarball build) — 'local' is fine.
+    // No git here — keep the line above's answer.
   }
   const version = JSON.parse(readFileSync('./package.json', 'utf8')).version as string
   return { version, commit, time: new Date().toISOString() }
@@ -53,7 +53,8 @@ export default defineConfig({
       closeBundle() {
         // GitHub Pages has no SPA rewrite, so a deep link like /r/<slug> 404s.
         // Serving the app from 404.html hands those URLs to the router instead.
-        copyFileSync('dist/index.html', 'dist/404.html')
+        // Cloudflare does that by itself, but only when there's no 404.html.
+        if (base !== '/') copyFileSync('dist/index.html', 'dist/404.html')
         // A tiny, un-precached manifest the app fetches to detect a newer
         // deploy. Not in the Workbox glob (json isn't listed), so it's always
         // served fresh from the network rather than the service-worker cache.

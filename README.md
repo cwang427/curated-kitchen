@@ -86,6 +86,21 @@ build time: GitHub Pages has no SPA rewrite rule, so it serves that file for
 `/r/<slug>` and the router takes over. (Jekyll never runs here — the Actions
 deployment path skips it entirely, so no `.nojekyll` is needed.)
 
+### Cloudflare Pages
+
+The app is moving there so this repo can be private. The same push publishes to
+both until the move is done (see `CLAUDE.md` › Deploy tracks). The project's
+settings:
+
+| Field | Value |
+|---|---|
+| Production branch | `claude/clever-hawking-xe57hp` |
+| Framework preset | None |
+| Build command | `sh scripts/build-cloudflare.sh` |
+| Build output directory | `dist` |
+| `NODE_VERSION` | `22` |
+| `VITE_FEEDBACK_KITCHEN` | the value of `KITCHEN_HOUSEHOLD_ID` in this repo's Actions variables |
+
 ---
 
 ## Sharing your kitchen
