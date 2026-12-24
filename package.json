@@ -1,7 +1,7 @@
 {
   "name": "curated-kitchen",
   "private": true,
-  "version": "0.59.1",
+  "version": "0.59.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -38,8 +38,8 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-easy-crop": "^6.2.3",
-    "react-router-dom": "^7.1.1",
-    "zod": "^3.24.1"
+    "react-router-dom": "^7.18.5",
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
@@ -53,5 +53,10 @@
     "typescript": "^5.7.3",
     "vite": "^6.0.7",
     "vite-plugin-pwa": "^0.21.1"
+  },
+  "overrides": {
+    "@firebase/firestore": {
+      "@grpc/grpc-js": "~1.13.6"
+    }
   }
 }

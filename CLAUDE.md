@@ -646,6 +646,11 @@ feature so the number reflects reality: `npm version <x.y.z> --no-git-tag-versio
 (updates both package.json and the lockfile; no git tag). Convention: minor
 bump (0.x.0) per shipped feature, patch (0.x.y) for fixes.
 
+`overrides` in `package.json` (v0.59.2) moves the `@grpc/grpc-js` inside
+Firestore to a fixed version, because Firebase before 13.5.1 uses one with
+security advisories. Only Node uses it (`npm run test:rules`); phones never
+download it. Delete the override when `firebase` goes to 13.5.1 or later.
+
 ## Verifying changes (do this before pushing)
 
 - `npm run typecheck` — always.
