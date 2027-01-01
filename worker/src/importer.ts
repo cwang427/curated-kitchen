@@ -517,7 +517,7 @@ async function unlockerStatus(): Promise<string> {
  * from a Worker does — that's what the reader and the Archive are for), but it
  * doesn't make things worse, and it's what the Archive asks of tools. */
 const APP_UA =
-  'CuratedKitchen/1.0 (+https://cwang427.github.io/curated-kitchen/; personal recipe app, one page per member request)'
+  'CuratedKitchen/1.0 (+https://curated-kitchen.pages.dev/; personal recipe app, one page per member request)'
 const SITE_HEADERS = {
   'User-Agent': APP_UA,
   Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',

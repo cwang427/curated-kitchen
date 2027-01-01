@@ -21,8 +21,9 @@ import type { Env } from './importer'
 import { makeVapidKeys, sendPush, type PushMessage, type PushSubscriptionJSON, type VapidKeys } from './push'
 import type { QueueState } from './queue'
 
-/** Who the pushes are from (VAPID's contact), and where a tap lands. */
-export const APP_URL = 'https://cwang427.github.io/curated-kitchen/'
+/** Who the pushes are from (VAPID's contact). A tap opens the app the phone
+ * turned notifications on in, at either address (public/push-sw.js). */
+export const APP_URL = 'https://curated-kitchen.pages.dev/'
 
 export interface TimerAlert {
   id: string

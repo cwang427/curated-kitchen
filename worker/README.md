@@ -64,8 +64,8 @@ From a computer with Node installed, in this `worker/` folder:
 
 2. **Check your Firebase project ID in `wrangler.toml`** — `FIREBASE_PROJECT_ID`
    under `[vars]` must be your Firebase project's ID. If your app isn't hosted at
-   `https://cwang427.github.io`, fix `ALLOWED_ORIGIN` too (the app's address, with
-   no path and no slash at the end; several can be listed with commas between).
+   `https://curated-kitchen.pages.dev`, fix `ALLOWED_ORIGIN` too (the app's address,
+   with no path and no slash at the end; several can be listed with commas between).
 
 3. **Deploy**
    ```

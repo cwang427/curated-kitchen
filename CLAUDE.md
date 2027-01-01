@@ -49,10 +49,10 @@ confusion:
   refuses to build without it). Cloudflare's free plan has 500 builds a month and
   no path filter by default, so start the commit message of a push of only
   `**.md` or `worker/**` with `[CF-Pages-Skip]`. In order:
-  1. **When the new address is known:** add it to `ALLOWED_ORIGIN` in
-     `worker/wrangler.toml` (comma-separated, old one first), and put it in
-     `APP_URL` (`worker/src/notify.ts`) and `APP_UA` (`worker/src/importer.ts`).
-     The owner redeploys the Worker; until then imports fail at the new address.
+  1. **Done in the code:** the new address, https://curated-kitchen.pages.dev, is in
+     `ALLOWED_ORIGIN` (`worker/wrangler.toml`), `APP_URL` (`worker/src/notify.ts`)
+     and `APP_UA` (`worker/src/importer.ts`). Until the owner redeploys the Worker,
+     imports fail at the new address.
   2. **When the owner has tried it:** set `NEW_ADDRESS` in `src/lib/moved.ts`. The
      old address then shows "Curated Kitchen has a new address"
      (`src/components/Moved.tsx`; `npm run test:moved`).
@@ -272,7 +272,7 @@ confusion:
     as photo docs with the recipe — for review (v0.50; before that they opened
     in the preview editor as unsaved photos).
     **Every request identifies us honestly** (`APP_UA`, "CuratedKitchen/1.0
-    (+https://cwang427.github.io/curated-kitchen/; …)", in `SITE_HEADERS`) —
+    (+https://curated-kitchen.pages.dev/; …)", in `SITE_HEADERS`) —
     the Archive since v0.42.4, and sites, Jina and `/img` since v0.46 (the
     Chrome-125 `BROWSER_HEADERS` is gone): a Worker's connection looks nothing
     like a browser's, and a browser name on it is exactly what bot filters

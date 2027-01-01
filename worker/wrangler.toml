@@ -7,7 +7,9 @@ compatibility_date = "2024-11-01"
 # see README.
 [vars]
 FIREBASE_PROJECT_ID = "curated-kitchen"
-ALLOWED_ORIGIN = "https://cwang427.github.io"
+# Where the app may call from: the old address (until the move to Cloudflare Pages
+# is done) and the new one. No path, and no slash at the end.
+ALLOWED_ORIGIN = "https://cwang427.github.io,https://curated-kitchen.pages.dev"
 # Optional: pin the Gemini model. Default in code is gemini-3.5-flash-lite, with
 # an automatic fallback to gemini-3.5-flash. Setting this forces a single model
 # (no fallback) — e.g. to try gemini-3.6-flash once the free tier is less busy.
