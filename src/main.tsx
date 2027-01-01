@@ -28,9 +28,9 @@ if (!isConfigured) {
         <BrowserRouter basename={import.meta.env.BASE_URL}>
           <AuthProvider>
             <App />
+            <Moved />
           </AuthProvider>
         </BrowserRouter>
-        <Moved />
       </StrictMode>,
     )
   })

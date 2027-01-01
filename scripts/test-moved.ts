@@ -4,7 +4,7 @@
  *
  *   npm run test:moved
  */
-import { newHome } from '../src/lib/moved'
+import { NEW_ADDRESS, newHome } from '../src/lib/moved'
 
 let passed = 0
 let failed = 0
@@ -27,6 +27,8 @@ eq('without the last slash too', at(OLD), 'https://new.example/')
 eq('an invite link keeps its code', at(`${OLD}/?join=abc123`), 'https://new.example/?join=abc123')
 eq('a recipe stays that recipe', at(`${OLD}/r/corn-chowder/cook`), 'https://new.example/r/corn-chowder/cook')
 eq('a new address typed with a slash is the same', at(`${OLD}/r/corn-chowder`, `${NEW}/`), 'https://new.example/r/corn-chowder')
+
+eq('and the real new address is the live one', at(`${OLD}/`, NEW_ADDRESS), 'https://curated-kitchen.pages.dev/')
 
 console.log('anywhere else')
 eq('the new address', at('https://new.example/r/corn-chowder'), null)

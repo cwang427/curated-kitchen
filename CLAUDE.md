@@ -49,13 +49,15 @@ confusion:
   refuses to build without it). Cloudflare's free plan has 500 builds a month and
   no path filter by default, so start the commit message of a push of only
   `**.md` or `worker/**` with `[CF-Pages-Skip]`. In order:
-  1. **Done in the code:** the new address, https://curated-kitchen.pages.dev, is in
+  1. **Done:** the new address, https://curated-kitchen.pages.dev, is in
      `ALLOWED_ORIGIN` (`worker/wrangler.toml`), `APP_URL` (`worker/src/notify.ts`)
-     and `APP_UA` (`worker/src/importer.ts`). Until the owner redeploys the Worker,
-     imports fail at the new address.
-  2. **When the owner has tried it:** set `NEW_ADDRESS` in `src/lib/moved.ts`. The
-     old address then shows "Curated Kitchen has a new address"
-     (`src/components/Moved.tsx`; `npm run test:moved`).
+     and `APP_UA` (`worker/src/importer.ts`), the Worker is redeployed, and the
+     owner has tried it.
+  2. **Done (v0.61):** `NEW_ADDRESS` in `src/lib/moved.ts` is set, so the old
+     address shows "Curated Kitchen has a new address" (`src/components/Moved.tsx`;
+     `npm run test:moved`). It names the email they sign in with, and says to search
+     their saved passwords for "github": the phone saved the password for the old
+     address, so it doesn't offer it at the new one.
   3. **When friends have switched:** the owner makes the repo private, which takes
      the old site down. A phone still on the old app keeps its saved copy, notice
      included; links to the old address, invites too, stop working. Then delete

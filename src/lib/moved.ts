@@ -3,10 +3,8 @@
  * can't follow it by itself: each person adds the new one once. Setting
  * NEW_ADDRESS makes the copy at the old address say so (components/Moved.tsx).
  * Phones keep that copy, so the notice still shows after the old site is gone.
- *
- * '' = not announced yet.
  */
-export const NEW_ADDRESS: string = ''
+export const NEW_ADDRESS: string = 'https://curated-kitchen.pages.dev'
 
 const OLD_HOST = 'cwang427.github.io'
 const OLD_BASE = /^\/curated-kitchen\/?/
